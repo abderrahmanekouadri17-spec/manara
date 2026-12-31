@@ -183,24 +183,28 @@ const byId = Object.fromEntries([...SECTIONS, ...BACS].map(s => [s.id, s]));
 const unitOf = x => byId[x.c].units?.find(u => u.slug === x.u);
 
 /* ---------- المكتبة: ملفات الأستاذ، تُقرأ في الموقع ولا تُحمَّل. بياناتها في maktaba.json ---------- */
-const KD = { s: '#17714f', t: '#1d49b0', h: '#8a5e08', q: '#0b6b7d', k: '#0c2369', b: '#a11f3a', f: '#5b2b9c', m: '#96450f' };       // لون كل نوع
-const SHELVES = [['الدرس والتمارين', 'sthqk'], ['التحضير للبكالوريا', 'bfm']];
+const KD = { s: '#17714f', g: '#7d5300', t: '#1d49b0', h: '#8a5e08', q: '#0b6b7d', k: '#0c2369', b: '#a11f3a', f: '#5b2b9c', m: '#96450f' };       // لون كل نوع
+const SHELVES = [['الدرس والتمارين', 'sgthqk'], ['التحضير للبكالوريا', 'bfm']];
 const docs = JSON.parse(fs.readFileSync(new URL('maktaba.json', import.meta.url), 'utf8')).map(d => ({ ...d, lib: true, n: `k${d.id}`, h: `k/${d.id}/`, cover: d.parts[0].c, pages: d.parts.reduce((n, p) => n + p.n, 0),
-  in: d.in.map(x => { const [c, g] = x.split(':'); return { c, u: g ? same(byId[c], g).slug : '' }; }) }));
-const order = d => 'sthqkbfm'.indexOf(d.k);
+  in: d.in.map(x => { const [, c, g, p, l] = x.match(/^(.*?):(\w*)(?:@(\d+)\|(.+))?$/); return { c, u: g ? same(byId[c], g).slug : '', p: +p || 0, l }; }) }));
+const order = d => 'sgthqkbfm'.indexOf(d.k);
 const y2 = d => d.in.some(x => x.c === '2as'), level = d => y2(d) ? 'السنة الثانية ثانوي' : 'السنة الثالثة ثانوي';
-const streams = d => d.id === '40' ? 'تسيير واقتصاد' : y2(d) || STREAMS.every(s => d.in.some(x => x.c === s)) ? 'علوم تجريبية، رياضيات، تقني رياضي' : [['bac/3se', 'علوم تجريبية'], ['bac/3m', 'رياضيات'], ['bac/3tm', 'تقني رياضي']].filter(([c]) => d.in.some(x => x.c === c)).map(x => x[1]).join('، ');
+const streams = d => d.id === '40' ? 'تسيير واقتصاد' : d.id === '79' ? 'علوم تجريبية، رياضيات، تقني رياضي، تسيير واقتصاد' : y2(d) || STREAMS.every(s => d.in.some(x => x.c === s)) ? 'علوم تجريبية، رياضيات، تقني رياضي' : [['bac/3se', 'علوم تجريبية'], ['bac/3m', 'رياضيات'], ['bac/3tm', 'تقني رياضي']].filter(([c]) => d.in.some(x => x.c === c)).map(x => x[1]).join('، ');
 const partsOf = n => n === 2 ? 'جزآن' : `${n} أجزاء`;
 const bk = (up, c, lazy = true) => `<span class="bk"><img src="${up}${c}" width="560" height="792" alt=""${lazy ? ' loading="lazy"' : ''} draggable="false"></span>`;
-const book = (up, d) => { const [t, ...e] = d.t.split(': '); return `<li><a href="${up}${d.h}">${bk(up, d.cover)}<b>${esc(t)}</b>${e.length ? `<em style="color:${KD[d.k]}">${esc(e.join(': '))}</em>` : ''}<span>${d.parts.length > 1 ? `${partsOf(d.parts.length)}، ` : ''}${pagesOf(d.pages)}</span></a></li>`; };
-const shelf = (up, l, cls = '') => `<ul class="shelf${cls}">${l.map(d => book(up, d)).join('')}</ul>`;
+// في صفحة الوحدة يفتح الدليل عند فصلها: at = [القسم، الوحدة]
+const book = (up, d, at) => {
+  const [t, ...e] = d.t.split(': '), x = at && d.in.find(a => a.c === at[0] && a.u === at[1] && a.p), em = x ? x.l : e.join(': ');
+  return `<li><a href="${up}${d.h}${x ? `#p${x.p}` : ''}">${bk(up, d.cover)}<b>${esc(t)}</b>${em ? `<em style="color:${KD[d.k]}">${esc(em)}</em>` : ''}<span>${x ? `من الصفحة ${x.p}` : `${d.parts.length > 1 ? `${partsOf(d.parts.length)}، ` : ''}${pagesOf(d.pages)}`}</span></a></li>`;
+};
+const shelf = (up, l, cls = '', at) => `<ul class="shelf${cls}">${l.map(d => book(up, d, at)).join('')}</ul>`;
 const lib = l => l.filter(p => p.lib).sort((a, b) => order(a) - order(b)), own1 = l => l.filter(p => !p.lib);
 const at = (posts, c, u) => posts.filter(p => p.in.some(x => x.c === c && (u === undefined || x.u === u)));
 // في المواضيع الكاملة: ما نُشر للقسم كلّه يظهر في كل شعبة
 const inUnit = (posts, c, u) => posts.filter(p => p.in.some(x => x.c === c.id && (x.u === u.slug || (c.full && !x.u))));
 const under = (posts, id) => posts.filter(p => p.in.some(x => x.c === id || x.c.startsWith(id + '/')));
 // ما يُنشر داخل وحدة يظهر أيضًا في الأقسام العامّة: الملخّصات والتمارين والكتب والفيديوهات
-const listed = (posts, s) => posts.filter(p => p.in.some(x => x.c === s.id) || ({ mulakhasat: p.k === 's', tamarin: p.lib ? 'thqbfm'.includes(p.k) : p.k === 'e', kutub: p.k === (p.lib ? 'k' : 'g'), video: !!p.v }[s.id]));
+const listed = (posts, s) => posts.filter(p => p.in.some(x => x.c === s.id) || ({ mulakhasat: p.k === 's', tamarin: p.lib ? 'thqbfm'.includes(p.k) : p.k === 'e', kutub: p.lib ? 'kg'.includes(p.k) : p.k === 'g', video: !!p.v }[s.id]));
 const home1 = p => p.in[0] ? byId[p.in[0].c] : null;
 const label = p => { const x = p.in[0]; if (!x) return 'جديد الموقع'; const w = unitOf(x), c = p.in.length > 1 ? (p.in.length === 3 ? ALL3 : 'رياضيات وتقني رياضي') : byId[x.c].t; return w ? `${c}، ${w.s}` : c; };
 const icon = p => { const x = p.in[0], w = x && unitOf(x); return w ? w.gem : x ? byId[x.c].gem : 'summary'; };
@@ -212,7 +216,7 @@ const head = (up, g, h, sub, trail = '') => `<section class="head" style="--tint
 const add = (...l) => `<div class="mine-only add">${l.map(([where, t], i) => `<a class="btn${i ? ' ghost' : ''}" href="${esc(NEW(where))}">${i ? '' : svg.plus}<span>${t}</span></a>`).join('')}</div>`;
 
 function home(all) {
-  const posts = own1(all), pick = ['27', '01', '49', '18', '08', '20', '77', '28', '74', '42', '36', '54'].map(i => docs.find(d => d.id === i));
+  const posts = own1(all), pick = ['78', '79', '27', '01', '49', '18', '08', '20', '77', '28', '74', '42', '36', '54'].map(i => docs.find(d => d.id === i));
   return layout({
     title: `${NAME}: دروس وتمارين وحلول للثانوي`, desc: 'موقع الأستاذ قوادري للرياضيات: ملخّصات وتمارين محلولة ومواضيع البكالوريا لتلاميذ الثانوي في الجزائر، وتطبيق مجاني لهواتف أندرويد.', cls: 'home',
     body: up => `<section class="hero"><div class="wrap">
@@ -280,7 +284,7 @@ function units(c, posts) {
   return layout({
     title: `${c.t}: ${NAME}`, desc: `${c.d} ${c.units.map(u => u.s).join('، ')}.`, p: `${c.id}/`, here: `${c.id.split('/')[0]}/`, cls: 'list',
     body: up => `${head(up, c.gem, c.t, c.d, trailOf(up, c))}
-<section><div class="wrap"><ul class="cards stars">${c.units.map(u => card(up, `${c.id}/${u.slug}/`, u.gem, u.s, amount(inUnit(posts, c, u)), u.note)).join('')}</ul>${STREAMS.includes(c.id) ? `<h3 class="kind">تدرّب على البكالوريا</h3><ul class="chips">${BACS.filter(p => !STREAMS.includes(p.id)).map(p => `<li><a href="${up}${p.id}/${p.full ? c.gem + '/' : ''}">${still(up, p.gem, 44)}<span>${p.t}</span></a></li>`).join('')}</ul>` : ''}</div></section>
+<section><div class="wrap">${c.id === 'adilla' ? `<h3 class="kind">الأدلة كاملة</h3>${shelf(up, docs.filter(d => d.k === 'g'))}<h3 class="kind">حسب الوحدة</h3>` : ''}<ul class="cards stars">${c.units.map(u => card(up, `${c.id}/${u.slug}/`, u.gem, u.s, amount(inUnit(posts, c, u)), u.note)).join('')}</ul>${STREAMS.includes(c.id) ? `<h3 class="kind">تدرّب على البكالوريا</h3><ul class="chips">${BACS.filter(p => !STREAMS.includes(p.id)).map(p => `<li><a href="${up}${p.id}/${p.full ? c.gem + '/' : ''}">${still(up, p.gem, 44)}<span>${p.t}</span></a></li>`).join('')}</ul>` : ''}</div></section>
 ${own.length ? `<section class="sheet"><div class="wrap"><h2>${c.full ? 'مواضيع للشعب الثلاث' : `مقالات في ${c.t}`}</h2>${rows(up, own)}</div></section>` : ''}
 <div class="wrap">${add([c.t, c.full ? 'أضف موضوعًا للشعب الثلاث' : 'أضف مقالًا خارج الوحدات'])}</div>`,
   });
@@ -297,7 +301,7 @@ function unit(c, u, posts) {
     title: `${u.t}، ${c.t}: ${NAME}`, desc: c.full ? `${c.t} لشعبة ${u.t}، مع التصحيح.` : `${u.t} في قسم ${c.t}: ملخّصات وتمارين وحلول.`, p: `${c.id}/${u.slug}/`, here: `${c.id.split('/')[0]}/`, cls: 'list unit', index: every.length > 0,
     body: up => `${head(up, u.gem, u.t, u.note, [trailOf(up, c), `<a href="${up}${c.id}/">${c.t}</a>`].filter(Boolean).join('<i>‹</i>'))}
 <section><div class="wrap">${add([where, c.full ? 'أضف موضوعًا هنا' : 'أضف مقالًا هنا'], ...(c.full ? [[c.t, 'أضفه للشعب الثلاث']] : wide ? [[`${ALL3} / ${wide.t}`, 'أضفه في الشعب الثلاث']] : []))}
-${SHELVES.map(([t, k]) => [t, D.filter(d => k.includes(d.k))]).filter(x => x[1].length).map(([t, x], i, a) => `${a.length > 1 ? `<h3 class="kind">${t}</h3>` : ''}${shelf(up, x)}`).join('')}
+${SHELVES.map(([t, k]) => [t, D.filter(d => k.includes(d.k))]).filter(x => x[1].length).map(([t, x], i, a) => `${a.length > 1 ? `<h3 class="kind">${t}</h3>` : ''}${shelf(up, x, '', [c.id, u.slug])}`).join('')}
 ${D.length && l.length && kinds.length < 2 ? '<h3 class="kind">مقالات</h3>' : ''}${l.length ? (kinds.length > 1 ? kinds.map(([k, t]) => `<h3 class="kind">${t}</h3>${rows(up, l.filter(p => p.k === k))}`).join('') : rows(up, l)) : D.length ? '' : `<div class="empty"><p>${c.full ? 'في التطبيق الآن 21 موضوعًا تحضيريًّا مع التصحيح المفصّل، مجانًا ودون إنترنت.' : inApp ? 'ملفات هذه الوحدة موجودة الآن في التطبيق، مجانًا ودون إنترنت.' : 'أول مقال في هذه الوحدة في الطريق.'}</p>${inApp ? `<a class="btn" href="${up}#app">${svg.down}<span>حمّل التطبيق</span></a>` : `<a class="btn ghost" href="${up}${c.id}/">عد إلى باقي الوحدات</a>`}</div>`}
 ${twin.length ? `<h3 class="kind">الوحدة نفسها في أقسام أخرى</h3><ul class="chips">${twin.map(([p, w]) => { const n = at(posts, p.id, w.slug).length; return `<li><a href="${up}${p.id}/${w.slug}/">${still(up, p.gem, 44)}<span>${p.t}${n ? ` (${n})` : ''}</span></a></li>`; }).join('')}</ul>` : ''}</div></section>
 <section class="sheet others"><div class="wrap"><h2>${c.full ? 'باقي الشعب' : 'باقي الوحدات'}</h2><ul class="rail">${[...c.units.slice(i + 1), ...c.units.slice(0, i)].map(w => `<li><a href="${up}${c.id}/${w.slug}/">${still(up, w.gem, 92)}<span>${w.s}</span></a></li>`).join('')}</ul></div></section>`,
@@ -323,13 +327,13 @@ ${g.map((x, i) => `<section class="group${i % 2 ? '' : ' sheet'}" id="${x.id}"><
 function docPage(d) {
   const reads = d.parts.map(p => ({ s: p.s, b: p.b, n: p.n, t: d.parts.length > 1 ? `${d.t.split(': ')[0]}، ${p.l}` : d.t, toc: p.toc })), one = d.parts.length === 1, w = d.in.map(unitOf).find(Boolean);
   const near = docs.filter(q => q !== d && q.in.some(a => d.in.some(b => a.u && a.c === b.c && a.u === b.u))).sort((a, b) => order(a) - order(b) || (a.t.split(': ')[0] === d.t.split(': ')[0] ? -1 : 1)).slice(0, 8);
-  const top = p => p.toc.filter(x => x[0] === 0 && x[1] !== 'الغلاف'), item = (i, [, t, n, sub]) => `<li><button data-read="${i}" data-page="${n}"><span><b>${esc(t)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span><i>${n}</i></button></li>`;
+  const top = p => p.toc.filter(x => x[0] <= (d.k === 'g' ? 1 : 0) && x[1] !== 'الغلاف'), item = (i, [v, t, n, sub]) => `<li${d.k === 'g' && !v ? ' class="part"' : ''}><button data-read="${i}" data-page="${n}"><span><b>${esc(t)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span><i>${n}</i></button></li>`;
   const toc = d.parts.map((p, i) => [p, i, top(p)]).filter(x => x[2].length > 1);
   const ld = { '@context': 'https://schema.org', '@type': 'LearningResource', name: d.t, description: d.d, inLanguage: 'ar', educationalLevel: level(d), image: SITE + d.cover, author: { '@type': 'Person', name: TEACHER }, isAccessibleForFree: true };
   return layout({
-    title: `${d.t}، ${level(d)}`, desc: d.d, p: d.h, here: y2(d) ? '2as/' : d.k === 'k' ? 'kutub/' : 'bac/', image: d.cover, cls: 'file', reads,
+    title: `${d.t}، ${level(d)}`, desc: d.d, p: d.h, here: y2(d) ? '2as/' : d.k === 'k' ? 'kutub/' : d.k === 'g' ? 'adilla/' : 'bac/', image: d.cover, cls: 'file', reads,
     extra: `\n<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>`,
-    body: up => `${head(up, w.gem, esc(d.t), streams(d), `<a href="${up}${y2(d) ? '2as' : 'bac'}/">${level(d)}</a>`)}
+    body: up => `${head(up, w.gem, esc(d.t), streams(d), d.k === 'g' ? `<a href="${up}adilla/">الأدلة الذهبية</a>` : `<a href="${up}${y2(d) ? '2as' : 'bac'}/">${level(d)}</a>`)}
 <section><div class="wrap opened">
 <${one ? 'button data-read="0" aria-label="اقرأ الملف"' : 'div'} class="cov">${bk(up, d.cover, false)}</${one ? 'button' : 'div'}>
 <div class="inf"><p>${esc(d.d)}</p>${d.b.length ? `<ul class="ticks">${d.b.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
@@ -337,7 +341,7 @@ ${one ? `<button class="btn big" data-read="0">${svg.book}<span data-word>اقر
 <button class="btn ghost" data-share>شارك الملف</button></div></div></section>
 ${toc.length ? `<section class="sheet"><div class="wrap narrow"><h2>محتوى الملف</h2><div class="faq">${toc.map(([p, i, l]) => `<details${toc.length === 1 && l.length < 16 ? ' open' : ''}><summary>${one ? 'الفهرس' : esc(p.l)}</summary><ul class="toc">${l.map(x => item(i, x)).join('')}</ul></details>`).join('')}</div></div></section>` : ''}
 ${near.length ? `<section><div class="wrap"><h2>من الوحدة نفسها</h2>${shelf(up, near)}</div></section>` : ''}
-<section class="sheet others"><div class="wrap"><h3 class="kind">تجده في</h3><ul class="chips">${d.in.map(x => { const c = byId[x.c], u = unitOf(x); return `<li><a href="${up}${x.c}/${u ? `${u.slug}/` : ''}">${still(up, c.gem, 44)}<span>${c.t}${d.in.filter(y => y.c === x.c).length > 1 ? `، ${u.s}` : ''}</span></a></li>`; }).join('')}</ul></div></section>`,
+<section class="sheet others"><div class="wrap"><h3 class="kind">تجده في</h3><ul class="chips">${[...new Set(d.in.map(x => x.c))].map(id => { const c = byId[id], l = d.in.filter(x => x.c === id), u = l.length < 3 && unitOf(l[0]); return `<li><a href="${up}${id}/${u ? `${u.slug}/` : ''}">${still(up, c.gem, 44)}<span>${c.t}</span></a></li>`; }).join('')}</ul></div></section>`,
   });
 }
 

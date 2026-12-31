@@ -140,6 +140,9 @@
 
   // ---------- أزرار الصفحة ----------
   function marks() { document.querySelectorAll('[data-read]:not([data-page]) [data-word]').forEach(b => { const i = +b.closest('[data-read]').dataset.read, n = +mem('k:' + docs[i].s); if (n > 1) b.textContent = `أكمل من الصفحة ${n}`; }); }
-  marks(); addEventListener('contextmenu', e => { if (e.target.closest('.bk')) e.preventDefault(); });
-  document.addEventListener('click', e => { const b = e.target.closest('[data-read]'); if (!b || b.closest('dialog')) return; e.preventDefault(); open(+b.dataset.read, +b.dataset.page || 0); });
+  marks();
+  // رابط فيه رقم صفحة، مثل ‎#p17: يفتح الملف عند فصل الوحدة
+  let start = docs.length === 1 && +(location.hash.match(/^#p(\d+)$/) || [])[1]; if (start > 1 && start <= docs[0].n) document.querySelectorAll('[data-read="0"]:not([data-page]) [data-word]').forEach(b => { b.textContent = `اقرأ من الصفحة ${start}`; }); else start = 0;
+  addEventListener('contextmenu', e => { if (e.target.closest('.bk')) e.preventDefault(); });
+  document.addEventListener('click', e => { const b = e.target.closest('[data-read]'); if (!b || b.closest('dialog')) return; e.preventDefault(); const s = start; start = 0; open(+b.dataset.read, +b.dataset.page || s); });
 })();
