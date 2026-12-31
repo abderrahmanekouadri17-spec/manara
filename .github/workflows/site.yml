@@ -44,6 +44,8 @@ jobs:
           command -v pdftoppm > /dev/null || { sudo apt-get update -qq; sudo apt-get install -y -qq poppler-utils; }
 
       - name: بناء الصفحات
+        env:
+          NOTES: ${{ runner.temp }}/notes
         run: |
           gh api --paginate "repos/$GH_REPO/issues?state=open&creator=$GITHUB_REPOSITORY_OWNER&per_page=100" | jq -s 'add // []' > "$RUNNER_TEMP/issues.json"
           node _builder/build.mjs "$RUNNER_TEMP/issues.json" .
@@ -57,12 +59,8 @@ jobs:
           git push -q origin HEAD:main || { git pull -q --rebase origin main && git push -q origin HEAD:main; }
           gh api -X POST "repos/$GH_REPO/pages/builds" --jq .status
 
-      - name: رابط المقال للأستاذ
+      - name: رسالة للأستاذ تحت مقاله
         if: github.event.action == 'opened'
         run: |
-          URL="https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${GITHUB_REPOSITORY#*/}/"
-          if [ -f "a/$N/index.html" ]; then
-            gh issue comment "$N" --body "نُشر مقالك ✅ يظهر في الموقع بعد دقيقة: ${URL}a/$N/"
-          else
-            gh issue comment "$N" --body "لم يُنشر المقال، لأن القسم أو النص ناقص. اضغط Edit وأكمله، فيُنشر وحده."
-          fi
+          F="$RUNNER_TEMP/notes/$N.md"
+          if [ -f "$F" ]; then gh issue comment "$N" --body-file "$F"; fi

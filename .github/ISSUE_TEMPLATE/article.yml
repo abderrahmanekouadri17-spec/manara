@@ -4,37 +4,26 @@ body:
   - type: markdown
     attributes:
       value: |
-        اكتب **العنوان** في الخانة الأولى في الأعلى، ثم املأ الخانات التالية.
-  - type: dropdown
-    id: section
+        اكتب **العنوان** في الخانة الأولى في الأعلى، ثم املأ ما تحتاجه من الخانات التالية.
+  - type: input
+    id: place
     attributes:
-      label: القسم
-      options:
-        - ملخّصات
-        - تمارين محلولة
-        - البكالوريا
-        - كتبي
-        - فيديوهات
-        - إعلانات
+      label: المكان في الموقع
+      description: مملوءة وحدها حين تأتي من موقعك، فلا تغيّرها.
+      placeholder: "مثال: ثالثة رياضيات / المتتاليات العددية"
+  - type: upload
+    id: files
+    attributes:
+      label: صور أو ملفات PDF
+      description: اضغط هنا واختر الملفات من هاتفك، ثم انتظر حتى يكتمل الرفع.
     validations:
-      required: true
-  - type: dropdown
-    id: year
-    attributes:
-      label: السنة
-      options:
-        - كل السنوات
-        - السنة الأولى
-        - السنة الثانية
-        - السنة الثالثة
-      default: 0
+      required: false
+      accept: ".pdf,.png,.jpg,.jpeg,.webp"
   - type: textarea
     id: text
     attributes:
       label: نصّ المقال
-      description: لإضافة صورة أو ملف PDF اضغط علامة المشبك 📎 أسفل الخانة، وانتظر حتى يكتمل الرفع. وضع المعادلة بين علامتي دولار.
-    validations:
-      required: true
+      description: اختياري إن رفعت ملفًا. ضع المعادلة بين علامتي دولار.
   - type: input
     id: video
     attributes:

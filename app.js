@@ -1,6 +1,12 @@
 (() => {
   const $ = (s, r = document) => r.querySelector(s), all = (s, r = document) => [...r.querySelectorAll(s)];
   const up = document.body.dataset.up, ua = navigator.userAgent;
+  // هاتف الأستاذ: من فتح صفحة النشر مرّة تظهر له أزرار الإضافة في كل قسم ووحدة. المقالات لا يُنشر منها إلا ما كتبه بحسابه
+  try { if (document.body.classList.contains('panel')) localStorage.ustadh = 1; if (localStorage.ustadh) document.documentElement.classList.add('ustadh'); } catch {}
+  // الأيقونة المضغوطة هي التي تنتقل إلى الصفحة التالية
+  document.addEventListener('click', e => { const a = e.target.closest('a[href]'), g = a && a.querySelector('.gem'); if (!g || e.defaultPrevented) return; all('.gem').forEach(x => { x.style.viewTransitionName = x === g ? 'gem' : 'none'; }); });
+  addEventListener('pageshow', e => { if (e.persisted) all('.gem').forEach(x => { x.style.viewTransitionName = ''; }); });
+  const cur = $('nav [aria-current]'); if (cur && cur.parentNode.scrollWidth > cur.parentNode.clientWidth) cur.parentNode.scrollLeft += cur.getBoundingClientRect().left - innerWidth / 2 + cur.offsetWidth / 2;
   // تحميل التطبيق: الإصدار والحجم، وتنبيه المتصفّحات الداخلية وهواتف آيفون
   if ($('#get')) {
     const ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -24,23 +30,19 @@
     f.src = `https://www.youtube-nocookie.com/embed/${b.dataset.yt}?autoplay=1&rel=0`; f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'; f.allowFullscreen = true; f.title = document.title;
     const d = document.createElement('div'); d.className = 'yt'; d.append(f); b.replaceWith(d);
   }));
-  all('.pick button').forEach(b => b.addEventListener('click', () => {
-    all('.pick button').forEach(x => x.setAttribute('aria-pressed', x === b));
-    all('.rows li').forEach(l => { l.hidden = b.dataset.y && l.dataset.year !== '0' && l.dataset.year !== b.dataset.y; });
-  }));
   // البحث: يتجاهل التشكيل وأشكال الهمزة والتاء المربوطة
   const norm = t => t.normalize('NFKD').replace(/[\u064B-\u065F\u0670\u0640]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي').toLowerCase();
   let data; const box = $('#seek'), q = $('#q'), hits = $('#hits');
   const run = () => {
     const w = norm(q.value).split(/\s+/).filter(Boolean).map(k => k.length > 4 && k.startsWith('ال') ? k.slice(2) : k); hits.replaceChildren();
     if (!w.length || !data) return;
-    const r = data.map(p => { const t = norm(p.t), x = norm(`${p.s} ${p.y} ${p.x}`); return [p, w.every(k => t.includes(k) || x.includes(k)) ? w.filter(k => t.includes(k)).length + 1 : 0]; }).filter(x => x[1]).sort((a, b) => b[1] - a[1]).slice(0, 20);
-    if (!r.length) { hits.textContent = 'لا يوجد مقال بهذه الكلمات. جرّب كلمة أقصر.'; return; }
+    const r = data.map(p => { const t = norm(p.t), x = norm(`${p.s} ${p.x}`); return [p, w.every(k => t.includes(k) || x.includes(k)) ? w.filter(k => t.includes(k)).length + 1 + (p.h.startsWith('a/') ? .5 : 0) : 0]; }).filter(x => x[1]).sort((a, b) => b[1] - a[1]).slice(0, 20);
+    if (!r.length) { hits.textContent = 'لا نتيجة لهذه الكلمات. جرّب كلمة أقصر.'; return; }
     const ul = document.createElement('ul'); ul.className = 'rows';
     for (const [p] of r) {
       const li = document.createElement('li'), a = document.createElement('a'), tx = document.createElement('span'), b = document.createElement('b'), m = document.createElement('span');
-      a.href = `${up}a/${p.n}/`; tx.className = 'tx'; b.textContent = p.t; m.className = 'mt'; m.textContent = p.s + (p.y ? '، ' + p.y : '');
-      const i = document.createElement('img'); i.className = 'th'; i.alt = ''; i.src = up + (p.c || 'emblem.webp'); tx.append(b, m); a.append(i, tx); li.append(a); ul.append(li);
+      a.href = up + p.h; tx.className = 'tx'; b.textContent = p.t; m.className = 'mt'; m.textContent = p.s;
+      const i = document.createElement('img'); i.className = p.g ? 'th ic' : 'th'; i.alt = ''; i.src = up + p.c; tx.append(b, m); a.append(i, tx); li.append(a); ul.append(li);
     }
     hits.append(ul);
   };
