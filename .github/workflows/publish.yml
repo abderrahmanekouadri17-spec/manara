@@ -1,0 +1,60 @@
+name: نشر التطبيق
+run-name: نشر التطبيق
+
+# يعمل عند الضغط على Run workflow فقط: يجمع أجزاء الملف من الفرع apk، ويفحصه، ثم ينشره في صفحة الإصدارات.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish
+
+jobs:
+  publish:
+    name: نشر ملف التطبيق
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: الصفحة
+        uses: actions/checkout@v6
+        with:
+          ref: main
+          path: page
+
+      - name: أجزاء الملف
+        uses: actions/checkout@v6
+        with:
+          ref: apk
+          path: parts
+
+      - name: جمع الملف وفحصه
+        run: |
+          cat parts/manara.apk.* > manara.apk
+          WANT=$(jq -r .sha256 page/version.json)
+          GOT=$(sha256sum manara.apk | cut -d' ' -f1)
+          [ "$WANT" = "$GOT" ] || { echo "::error::الملف لا يطابق الوصف الموجود في الصفحة."; exit 1; }
+          echo "TAG=v$(jq -r .version page/version.json)" >> "$GITHUB_ENV"
+          echo "WANT=$WANT" >> "$GITHUB_ENV"
+
+      - name: النشر
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" manara.apk --clobber
+          else
+            gh release create "$TAG" manara.apk --target main --latest --title "منارة الرياضيات ${TAG#v}" --notes-file page/notes.md
+          fi
+
+      - name: التحقّق كما يراه أيّ زائر
+        run: |
+          curl -fsSL --retry 6 --retry-all-errors --retry-delay 10 -o visitor.apk "https://github.com/$GH_REPO/releases/latest/download/manara.apk"
+          [ "$(sha256sum visitor.apk | cut -d' ' -f1)" = "$WANT" ] || { echo "::error::الملف المنشور لا يطابق الأصل."; exit 1; }
+          echo "::notice::نُشر $TAG، والملف العمومي سليم."
+          echo "## نُشر التطبيق ✅" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: حذف الأجزاء المؤقّتة
+        run: git -C parts push -q origin --delete apk
