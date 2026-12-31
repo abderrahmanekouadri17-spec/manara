@@ -1,0 +1,50 @@
+(() => {
+  const $ = (s, r = document) => r.querySelector(s), all = (s, r = document) => [...r.querySelectorAll(s)];
+  const up = document.body.dataset.up, ua = navigator.userAgent;
+  // تحميل التطبيق: الإصدار والحجم، وتنبيه المتصفّحات الداخلية وهواتف آيفون
+  if ($('#get')) {
+    const ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    if (ios) { $('#ios').classList.add('on'); $('#get').remove(); $('#meta').remove(); }
+    else if (/Android/.test(ua) && /FBAN|FBAV|FB_IAB|Instagram|Messenger|TikTok|musical_ly|Snapchat|; wv\)/.test(ua)) $('#inapp').classList.add('on');
+    fetch(up + 'version.json', { cache: 'no-store' }).then(r => r.json()).then(v => {
+      if ($('#meta')) $('#meta').textContent = `لهواتف أندرويد 7 فما فوق، ${Math.round(v.bytes / 1e6)} ميغابايت`;
+      $('#sha').textContent = v.sha256; $('#cert').textContent = v.cert;
+    }).catch(() => {});
+    all('a[href$=".apk"]').forEach(a => a.addEventListener('click', () => setTimeout(() => { if ($('#meta')) $('#meta').textContent = 'بدأ التنزيل. تابعه في إشعارات هاتفك.'; }, 900)));
+  }
+  // معادلة أطول من عرض الشاشة تُمرَّر أفقيًّا وحدها
+  all('.prose .katex').forEach(k => { if (!k.closest('.katex-display') && k.offsetWidth > k.closest('.prose').clientWidth - 40) { const s = document.createElement('span'); s.className = 'long'; k.replaceWith(s); s.append(k); } });
+  all('[data-share]').forEach(b => b.addEventListener('click', () => {
+    const u = ($('link[rel=canonical]') || location).href, was = b.textContent;
+    if (navigator.share) return navigator.share({ title: document.title, url: u }).catch(() => {});
+    navigator.clipboard.writeText(u).then(() => { b.textContent = 'نُسخ الرابط'; setTimeout(() => { b.textContent = was; }, 2500); });
+  }));
+  all('.yt').forEach(b => b.addEventListener('click', () => {
+    const f = document.createElement('iframe');
+    f.src = `https://www.youtube-nocookie.com/embed/${b.dataset.yt}?autoplay=1&rel=0`; f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'; f.allowFullscreen = true; f.title = document.title;
+    const d = document.createElement('div'); d.className = 'yt'; d.append(f); b.replaceWith(d);
+  }));
+  all('.pick button').forEach(b => b.addEventListener('click', () => {
+    all('.pick button').forEach(x => x.setAttribute('aria-pressed', x === b));
+    all('.rows li').forEach(l => { l.hidden = b.dataset.y && l.dataset.year !== '0' && l.dataset.year !== b.dataset.y; });
+  }));
+  // البحث: يتجاهل التشكيل وأشكال الهمزة والتاء المربوطة
+  const norm = t => t.normalize('NFKD').replace(/[\u064B-\u065F\u0670\u0640]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي').toLowerCase();
+  let data; const box = $('#seek'), q = $('#q'), hits = $('#hits');
+  const run = () => {
+    const w = norm(q.value).split(/\s+/).filter(Boolean).map(k => k.length > 4 && k.startsWith('ال') ? k.slice(2) : k); hits.replaceChildren();
+    if (!w.length || !data) return;
+    const r = data.map(p => { const t = norm(p.t), x = norm(`${p.s} ${p.y} ${p.x}`); return [p, w.every(k => t.includes(k) || x.includes(k)) ? w.filter(k => t.includes(k)).length + 1 : 0]; }).filter(x => x[1]).sort((a, b) => b[1] - a[1]).slice(0, 20);
+    if (!r.length) { hits.textContent = 'لا يوجد مقال بهذه الكلمات. جرّب كلمة أقصر.'; return; }
+    const ul = document.createElement('ul'); ul.className = 'rows';
+    for (const [p] of r) {
+      const li = document.createElement('li'), a = document.createElement('a'), tx = document.createElement('span'), b = document.createElement('b'), m = document.createElement('span');
+      a.href = `${up}a/${p.n}/`; tx.className = 'tx'; b.textContent = p.t; m.className = 'mt'; m.textContent = p.s + (p.y ? '، ' + p.y : '');
+      const i = document.createElement('img'); i.className = 'th'; i.alt = ''; i.src = up + (p.c || 'emblem.webp'); tx.append(b, m); a.append(i, tx); li.append(a); ul.append(li);
+    }
+    hits.append(ul);
+  };
+  $('#find').addEventListener('click', () => { box.showModal(); q.focus(); data || fetch(up + 'posts.json').then(r => r.json()).then(d => { data = d; run(); }).catch(() => { hits.textContent = 'تعذّر البحث الآن. تحقّق من اتصالك ثم أعد المحاولة.'; }); });
+  q.addEventListener('input', run); q.addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); });
+  box.addEventListener('click', e => { if (e.target === box) box.close(); });
+})();

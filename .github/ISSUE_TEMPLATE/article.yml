@@ -1,0 +1,42 @@
+name: مقال جديد
+description: اكتب مقالك، ثم اضغط الزر الأخضر في الأسفل. يظهر في الموقع بعد دقيقتين.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        اكتب **العنوان** في الخانة الأولى في الأعلى، ثم املأ الخانات التالية.
+  - type: dropdown
+    id: section
+    attributes:
+      label: القسم
+      options:
+        - ملخّصات
+        - تمارين محلولة
+        - البكالوريا
+        - كتبي
+        - فيديوهات
+        - إعلانات
+    validations:
+      required: true
+  - type: dropdown
+    id: year
+    attributes:
+      label: السنة
+      options:
+        - كل السنوات
+        - السنة الأولى
+        - السنة الثانية
+        - السنة الثالثة
+      default: 0
+  - type: textarea
+    id: text
+    attributes:
+      label: نصّ المقال
+      description: لإضافة صورة أو ملف PDF اضغط علامة المشبك 📎 أسفل الخانة، وانتظر حتى يكتمل الرفع. وضع المعادلة بين علامتي دولار.
+    validations:
+      required: true
+  - type: input
+    id: video
+    attributes:
+      label: رابط فيديو من يوتيوب
+      description: اختياري

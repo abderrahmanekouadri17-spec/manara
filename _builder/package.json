@@ -1,0 +1,7 @@
+{
+  "name": "manara-site",
+  "private": true,
+  "type": "module",
+  "description": "باني موقع منارة الرياضيات: يحوّل مقالات الأستاذ إلى صفحات",
+  "dependencies": { "katex": "0.16.22", "markdown-it": "14.1.0", "sharp": "0.34.4" }
+}

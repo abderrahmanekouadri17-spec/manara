@@ -1,0 +1,68 @@
+name: تحديث الموقع
+run-name: ${{ github.event.issue.title && format('المقال {0}', github.event.issue.title) || 'تحديث الموقع' }}
+
+# حين يكتب الأستاذ مقالًا أو يعدّله أو يغلقه، تُبنى صفحات الموقع من جديد. مقالات غيره لا تُنشر.
+on:
+  issues:
+    types: [opened, edited, closed, reopened, deleted]
+  push:
+    branches: [main]
+    paths: ["_builder/**"]   # تعديل القوالب يعيد بناء الموقع أيضًا
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+  pages: write
+
+concurrency:
+  group: site
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: نشر
+    if: github.event_name != 'issues' || github.event.issue.user.login == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      N: ${{ github.event.issue.number }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: _builder/package-lock.json
+
+      - name: الأدوات
+        run: |
+          npm ci --prefix _builder --no-audit --no-fund
+          command -v pdftoppm > /dev/null || { sudo apt-get update -qq; sudo apt-get install -y -qq poppler-utils; }
+
+      - name: بناء الصفحات
+        run: |
+          gh api --paginate "repos/$GH_REPO/issues?state=open&creator=$GITHUB_REPOSITORY_OWNER&per_page=100" | jq -s 'add // []' > "$RUNNER_TEMP/issues.json"
+          node _builder/build.mjs "$RUNNER_TEMP/issues.json" .
+
+      # ما يدفعه البناء الآليّ لا يشغّل Pages وحده، فنطلب منها النشر صراحة
+      - name: النشر
+        run: |
+          git add -A
+          if git diff --cached --quiet; then echo "لا جديد"; exit 0; fi
+          git -c user.name=Manara -c user.email=noreply@users.noreply.github.com commit -q -m "تحديث الموقع"
+          git push -q origin HEAD:main || { git pull -q --rebase origin main && git push -q origin HEAD:main; }
+          gh api -X POST "repos/$GH_REPO/pages/builds" --jq .status
+
+      - name: رابط المقال للأستاذ
+        if: github.event.action == 'opened'
+        run: |
+          URL="https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${GITHUB_REPOSITORY#*/}/"
+          if [ -f "a/$N/index.html" ]; then
+            gh issue comment "$N" --body "نُشر مقالك ✅ يظهر في الموقع بعد دقيقة: ${URL}a/$N/"
+          else
+            gh issue comment "$N" --body "لم يُنشر المقال، لأن القسم أو النص ناقص. اضغط Edit وأكمله، فيُنشر وحده."
+          fi
