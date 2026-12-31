@@ -2,11 +2,13 @@
 // الاستعمال: node build.mjs issues.json مجلّد_الموقع [عنوان_الموقع]
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import MarkdownIt from 'markdown-it';
 import katex from 'katex';
 import sharp from 'sharp';
+import { seal, tag } from './seal.mjs';
 import { SECTIONS, BACS, PLACES, STREAMS, ALL3, ALL3_UNITS, COLOR, norm, same, locate } from './tree.mjs';
 
 const [, , ISSUES, OUT, SITE = 'https://abderrahmanekouadri17-spec.github.io/manara/'] = process.argv;
@@ -17,12 +19,15 @@ const NAME = 'منارة الرياضيات';
 const TEACHER = 'الأستاذ أحمد عبد الرحمان قوادري';
 
 // بصمة التصميم في عنوان الملفات: تتغيّر حين يتغيّر التصميم وحده، فلا تبقى نسخة قديمة في ذاكرة المتصفّح
-const VER = createHash('sha1').update(['style.css', 'app.js', 'gems.js'].map(f => fs.readFileSync(path.join(OUT, f))).join('')).digest('hex').slice(0, 8);
+const VER = createHash('sha1').update(['style.css', 'app.js', 'gems.js', 'reader.js', 'reader.css'].map(f => fs.readFileSync(path.join(OUT, f))).join('')).digest('hex').slice(0, 8);
 const MONTHS = ['جانفي', 'فيفري', 'مارس', 'أفريل', 'ماي', 'جوان', 'جويلية', 'أوت', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const day = iso => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Algiers', day: 'numeric', month: 'numeric', year: 'numeric' }).formatToParts(new Date(iso)).map(x => [x.type, x.value])); return `${+p.day} ${MONTHS[p.month - 1]} ${p.year}`; };
 const count = n => n === 1 ? 'مقال واحد' : n === 2 ? 'مقالان' : n <= 10 ? `${n} مقالات` : `${n} مقالًا`;
+const filesOf = n => n === 1 ? 'ملف واحد' : n === 2 ? 'ملفان' : n <= 10 ? `${n} ملفات` : n < 100 ? `${n} ملفًا` : `${n} ملف`;
+// «7 ملفات ومقالان»
+const amount = l => { const f = l.filter(p => p.lib).length, a = l.length - f; return [f && filesOf(f), a && count(a)].filter(Boolean).join(' و'); };
 const pagesOf = n => n === 1 ? 'صفحة واحدة' : n === 2 ? 'صفحتان' : n <= 10 ? `${n} صفحات` : `${n} صفحة`;
 const size = b => b > 1e6 ? `${(b / 1e6).toFixed(1).replace('.0', '')} ميغابايت` : `${Math.max(1, Math.round(b / 1e3))} كيلوبايت`;
 const tint = (g, k = .13) => { const h = COLOR[g] || '#b98a22'; return '#' + [1, 3, 5].map(i => Math.round(255 - (255 - parseInt(h.slice(i, i + 2), 16)) * k).toString(16).padStart(2, '0')).join(''); };
@@ -62,13 +67,13 @@ async function media(n, text, video) {
       const id = (u.match(/([0-9a-f]{8})-[0-9a-f-]{27}/) || [])[1] || String(k);
       if (buf.subarray(0, 5).toString() === '%PDF-') {
         const name = (names[u] || path.basename(decodeURIComponent(u))).replace(/\.pdf$/i, '').replace(/[^\p{L}\p{M}\p{N} _-]+/gu, ' ').trim().replace(/\s+/g, '-') || 'ملف';
-        const src = `media/${n}/${name}.pdf`, tmp = path.join(dir, `${id}-c`);
-        fs.writeFileSync(path.join(OUT, src), buf);
-        execFileSync('pdftoppm', ['-f', '1', '-l', '1', '-singlefile', '-scale-to-x', '720', '-scale-to-y', '-1', '-png', path.join(OUT, src), tmp]);
+        const key = tag(u), src = `media/${n}/${key}.bin`, tmp = path.join(os.tmpdir(), key), pdf = `${tmp}.pdf`, box = seal(buf, key);
+        fs.writeFileSync(path.join(OUT, src), box); fs.writeFileSync(pdf, buf);
+        execFileSync('pdftoppm', ['-f', '1', '-l', '1', '-singlefile', '-scale-to-x', '720', '-scale-to-y', '-1', '-png', pdf, tmp]);
         const cover = `media/${n}/${id}.webp`;
         await sharp(`${tmp}.png`).webp({ quality: 82 }).toFile(path.join(OUT, cover)); fs.rmSync(`${tmp}.png`);
-        const pages = +(execFileSync('pdfinfo', [path.join(OUT, src)]).toString().match(/Pages:\s+(\d+)/) || [0, 0])[1];
-        map[u] = { kind: 'pdf', src, cover, pages, bytes: buf.length, name: name.replace(/-/g, ' ') };
+        const pages = +(execFileSync('pdfinfo', [pdf]).toString().match(/Pages:\s+(\d+)/) || [0, 0])[1];
+        fs.rmSync(pdf); map[u] = { kind: 'pdf', src, cover, pages, bytes: box.length, name: name.replace(/-/g, ' ') };
       } else if (buf.subarray(4, 8).toString() === 'ftyp') {
         const src = `media/${n}/${id}.mp4`; fs.writeFileSync(path.join(OUT, src), buf); map[u] = { kind: 'video', src };
       } else {
@@ -88,7 +93,7 @@ md.renderer.rules.table_open = () => '<div class="scroll"><table>';
 md.renderer.rules.table_close = () => '</table></div>';
 const link = md.renderer.rules.link_open || ((t, i, o, e, s) => s.renderToken(t, i, o));
 md.renderer.rules.link_open = (t, i, o, e, s) => { if (/^https?:/.test(t[i].attrGet('href') || '')) { t[i].attrSet('rel', 'noopener'); t[i].attrSet('target', '_blank'); } return link(t, i, o, e, s); };
-function render(text, map, up, title) {
+function render(text, map, up, title, reads = []) {
   const keep = []; const hold = h => `\uE000${keep.push(h) - 1}\uE001`;
   const tex = (t, d) => hold(katex.renderToString(t.trim(), { displayMode: d, throwOnError: false, strict: false, output: 'html' }));
   let s = text
@@ -102,7 +107,8 @@ function render(text, map, up, title) {
   const block = (u, m) => {
     if (m.kind === 'image') return `<figure><a href="${up}${m.src}" target="_blank"><img src="${up}${m.src}" width="${m.w}" height="${m.h}" alt="${esc(title)}" loading="lazy"></a></figure>`;
     if (m.kind === 'video') return `<figure><video src="${up}${m.src}" controls playsinline preload="metadata"></video></figure>`;
-    return `<div class="pdf"><a class="cov" href="${up}${encodeURI(m.src)}" target="_blank"><img src="${up}${m.cover}" alt="غلاف الملف" loading="lazy"></a><div><h3>${esc(m.name)}</h3><p>${m.pages ? pagesOf(m.pages) + '، ' : ''}${size(m.bytes)}</p><a class="btn" href="${up}${encodeURI(m.src)}" target="_blank">افتح الملف</a><a class="btn ghost" href="${up}${encodeURI(m.src)}" download>حمّله</a></div></div>`;
+    const i = reads.push({ s: m.src.replace(/\.bin$/, ''), b: m.bytes, n: m.pages, t: m.name, toc: [] }) - 1;
+    return `<div class="pdf"><button class="cov" data-read="${i}" aria-label="اقرأ الملف">${bk(up, m.cover)}</button><div><h3>${esc(m.name)}</h3><p>${m.pages ? pagesOf(m.pages) : ''}</p><button class="btn" data-read="${i}"><span data-word>اقرأ الملف</span></button></div></div>`;
   };
   for (const [u, m] of Object.entries(map)) {
     if (m.kind === 'yt') continue;
@@ -124,9 +130,10 @@ const svg = {
   down: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-5-4.5 5 5 5-5M5 20h14"/></svg>',
   find: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>',
   shut: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+  book: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5C10 5 7 4.6 3.5 5v13c3.500-.4 6.500 0 8.500 1.500 2-1.500 5-1.900 8.500-1.500V5C17 4.600 14 5 12 6.500Zm0 0V19"/></svg>',
   plus: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
 };
-function layout({ title, desc, body, p = '', here = '', math = false, image = 'og.jpg', extra = '', index = true, cls = '' }) {
+function layout({ title, desc, body, p = '', here = '', math = false, image = 'og.jpg', extra = '', index = true, cls = '', reads = null }) {
   const up = '../'.repeat(p.split('/').filter(Boolean).length) || './';
   const nav = [['', 'الرئيسية'], ...SECTIONS.map(s => [`${s.id}/`, s.t]), ['#app', 'التطبيق']];
   return `<!DOCTYPE html>
@@ -144,7 +151,7 @@ ${index ? `<link rel="canonical" href="${SITE}${p}">` : '<meta name="robots" con
 <meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:url" content="${SITE}${p}"><meta property="og:image" content="${SITE}${image}">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="${up}f/arabswell.woff2" as="font" type="font/woff2" crossorigin>
-${math ? `<link rel="stylesheet" href="${up}katex/katex.min.css">\n` : ''}<link rel="stylesheet" href="${up}style.css?${VER}">${extra}
+${math ? `<link rel="stylesheet" href="${up}katex/katex.min.css">\n` : ''}<link rel="stylesheet" href="${up}style.css?${VER}">${reads ? `<link rel="stylesheet" href="${up}reader.css?${VER}">` : ''}${extra}
 </head>
 <body class="${cls}" data-up="${up}">
 <a class="skip" href="#main">انتقل إلى المحتوى</a>
@@ -164,7 +171,8 @@ ${body(up)}
 </div></footer>
 <dialog id="seek" aria-label="البحث"><form method="dialog"><label for="q">ابحث في الموقع</label><div class="qrow"><input id="q" type="search" autocomplete="off" placeholder="مثال: الدوال الأسية"><button aria-label="إغلاق">${svg.shut}</button></div></form><div id="hits" role="status"></div></dialog>
 <script type="speculationrules">{"prefetch":[{"source":"document","where":{"href_matches":"${new URL(SITE).pathname}*"},"eagerness":"moderate"}]}</script>
-<script src="${up}app.js?${VER}" defer></script><script src="${up}gems.js?${VER}" defer></script>
+${reads ? `<script type="application/json" id="docs">${JSON.stringify(reads).replace(/</g, '\\u003c')}</script>
+` : ''}<script src="${up}app.js?${VER}" defer></script><script src="${up}gems.js?${VER}" defer></script>${reads ? `<script src="${up}reader.js?${VER}" defer></script>` : ''}
 </body>
 </html>
 `;
@@ -173,23 +181,38 @@ ${body(up)}
 /* ---------- المقالات في أماكنها ---------- */
 const byId = Object.fromEntries([...SECTIONS, ...BACS].map(s => [s.id, s]));
 const unitOf = x => byId[x.c].units?.find(u => u.slug === x.u);
+
+/* ---------- المكتبة: ملفات الأستاذ، تُقرأ في الموقع ولا تُحمَّل. بياناتها في maktaba.json ---------- */
+const KD = { s: '#17714f', t: '#1d49b0', h: '#8a5e08', q: '#0b6b7d', k: '#0c2369', b: '#a11f3a', f: '#5b2b9c', m: '#96450f' };       // لون كل نوع
+const SHELVES = [['الدرس والتمارين', 'sthqk'], ['التحضير للبكالوريا', 'bfm']];
+const docs = JSON.parse(fs.readFileSync(new URL('maktaba.json', import.meta.url), 'utf8')).map(d => ({ ...d, lib: true, n: `k${d.id}`, h: `k/${d.id}/`, cover: d.parts[0].c, pages: d.parts.reduce((n, p) => n + p.n, 0),
+  in: d.in.map(x => { const [c, g] = x.split(':'); return { c, u: g ? same(byId[c], g).slug : '' }; }) }));
+const order = d => 'sthqkbfm'.indexOf(d.k);
+const y2 = d => d.in.some(x => x.c === '2as'), level = d => y2(d) ? 'السنة الثانية ثانوي' : 'السنة الثالثة ثانوي';
+const streams = d => d.id === '40' ? 'تسيير واقتصاد' : y2(d) || STREAMS.every(s => d.in.some(x => x.c === s)) ? 'علوم تجريبية، رياضيات، تقني رياضي' : [['bac/3se', 'علوم تجريبية'], ['bac/3m', 'رياضيات'], ['bac/3tm', 'تقني رياضي']].filter(([c]) => d.in.some(x => x.c === c)).map(x => x[1]).join('، ');
+const partsOf = n => n === 2 ? 'جزآن' : `${n} أجزاء`;
+const bk = (up, c, lazy = true) => `<span class="bk"><img src="${up}${c}" width="560" height="792" alt=""${lazy ? ' loading="lazy"' : ''} draggable="false"></span>`;
+const book = (up, d) => { const [t, ...e] = d.t.split(': '); return `<li><a href="${up}${d.h}">${bk(up, d.cover)}<b>${esc(t)}</b>${e.length ? `<em style="color:${KD[d.k]}">${esc(e.join(': '))}</em>` : ''}<span>${d.parts.length > 1 ? `${partsOf(d.parts.length)}، ` : ''}${pagesOf(d.pages)}</span></a></li>`; };
+const shelf = (up, l, cls = '') => `<ul class="shelf${cls}">${l.map(d => book(up, d)).join('')}</ul>`;
+const lib = l => l.filter(p => p.lib).sort((a, b) => order(a) - order(b)), own1 = l => l.filter(p => !p.lib);
 const at = (posts, c, u) => posts.filter(p => p.in.some(x => x.c === c && (u === undefined || x.u === u)));
 // في المواضيع الكاملة: ما نُشر للقسم كلّه يظهر في كل شعبة
 const inUnit = (posts, c, u) => posts.filter(p => p.in.some(x => x.c === c.id && (x.u === u.slug || (c.full && !x.u))));
 const under = (posts, id) => posts.filter(p => p.in.some(x => x.c === id || x.c.startsWith(id + '/')));
 // ما يُنشر داخل وحدة يظهر أيضًا في الأقسام العامّة: الملخّصات والتمارين والكتب والفيديوهات
-const listed = (posts, s) => posts.filter(p => p.in.some(x => x.c === s.id) || ({ mulakhasat: p.k === 's', tamarin: p.k === 'e', kutub: p.k === 'g', video: !!p.v }[s.id]));
+const listed = (posts, s) => posts.filter(p => p.in.some(x => x.c === s.id) || ({ mulakhasat: p.k === 's', tamarin: p.lib ? 'thqbfm'.includes(p.k) : p.k === 'e', kutub: p.k === (p.lib ? 'k' : 'g'), video: !!p.v }[s.id]));
 const home1 = p => p.in[0] ? byId[p.in[0].c] : null;
 const label = p => { const x = p.in[0]; if (!x) return 'جديد الموقع'; const w = unitOf(x), c = p.in.length > 1 ? (p.in.length === 3 ? ALL3 : 'رياضيات وتقني رياضي') : byId[x.c].t; return w ? `${c}، ${w.s}` : c; };
 const icon = p => { const x = p.in[0], w = x && unitOf(x); return w ? w.gem : x ? byId[x.c].gem : 'summary'; };
 const thumb = (up, p) => p.cover ? `<img class="th" src="${up}${p.cover}" alt="" loading="lazy">` : `<span class="th none" style="--tint:${tint(icon(p))}">${still(up, icon(p), 80)}</span>`;
 const row = (up, p) => `<li><a href="${up}a/${p.n}/">${thumb(up, p)}<span class="tx"><b>${esc(p.t)}</b><span class="mt">${label(p)}</span><time datetime="${p.at}">${day(p.at)}</time></span></a></li>`;
 const rows = (up, l) => `<ul class="rows">${l.map(p => row(up, p)).join('')}</ul>`;
-const card = (up, href, g, t, n = 0, note = '') => `<li style="--tint:${tint(g)}"><a href="${up}${href}">${gem(up, g)}<b>${t}</b>${note ? `<span>${note}</span>` : ''}${n ? `<span>${count(n)}</span>` : ''}</a></li>`;
+const card = (up, href, g, t, n = '', note = '') => `<li style="--tint:${tint(g)}"><a href="${up}${href}">${gem(up, g)}<b>${t}</b>${note ? `<span>${note}</span>` : ''}${n ? `<span>${n}</span>` : ''}</a></li>`;
 const head = (up, g, h, sub, trail = '') => `<section class="head" style="--tint:${tint(g, .16)}"><div class="wrap">${gem(up, g, false)}<div>${trail ? `<p class="path">${trail}</p>` : ''}<h1>${h}</h1>${sub ? `<p>${sub}</p>` : ''}</div></div></section>`;
 const add = (...l) => `<div class="mine-only add">${l.map(([where, t], i) => `<a class="btn${i ? ' ghost' : ''}" href="${esc(NEW(where))}">${i ? '' : svg.plus}<span>${t}</span></a>`).join('')}</div>`;
 
-function home(posts) {
+function home(all) {
+  const posts = own1(all), pick = ['27', '01', '49', '18', '08', '20', '77', '28', '74', '42', '36', '54'].map(i => docs.find(d => d.id === i));
   return layout({
     title: `${NAME}: دروس وتمارين وحلول للثانوي`, desc: 'موقع الأستاذ قوادري للرياضيات: ملخّصات وتمارين محلولة ومواضيع البكالوريا لتلاميذ الثانوي في الجزائر، وتطبيق مجاني لهواتف أندرويد.', cls: 'home',
     body: up => `<section class="hero"><div class="wrap">
@@ -197,13 +220,16 @@ function home(posts) {
 <div class="say"><h1>${NAME}</h1>
 <p>ملخّصات وتمارين محلولة ومواضيع البكالوريا، لتلاميذ الثانوي في الجزائر.</p>
 <div class="note" id="inapp"><b>افتح الصفحة في Chrome أولًا.</b> المتصفّح الموجود داخل فيسبوك أو ماسنجر قد لا يحمّل التطبيقات.<a class="btn" href="intent://${SITE.replace('https://', '')}#Intent;scheme=https;package=com.android.chrome;end">افتح في Chrome</a></div>
-<div class="note" id="ios"><b>التطبيق لهواتف أندرويد.</b> من هاتف آيفون يمكنك قراءة كل المقالات في هذا الموقع.</div>
+<div class="note" id="ios"><b>التطبيق لهواتف أندرويد.</b> من هاتف آيفون تقرأ كل الملفات في هذا الموقع مباشرة.</div>
 <div class="cta"><a class="btn big" id="get" href="${APK}">${svg.down}<span>حمّل التطبيق مجانًا</span></a><a class="btn big ghost" href="#sections">تصفّح الأقسام</a></div>
 <p class="meta"><span id="meta">لهواتف أندرويد 7 فما فوق</span><a href="#steps">كيف أثبّته؟</a></p></div>
 </div></section>
 
 <section id="sections"><div class="wrap"><h2>أقسام الموقع</h2>
-<ul class="cards">${SECTIONS.map(s => card(up, `${s.id}/`, s.gem, s.t, s.places || s.units ? under(posts, s.id).length : listed(posts, s).length)).join('')}</ul></div></section>
+<ul class="cards">${SECTIONS.map(s => card(up, `${s.id}/`, s.gem, s.t, amount(s.places || s.units ? under(all, s.id) : listed(all, s)))).join('')}</ul></div></section>
+<section class="sheet lib"><div class="wrap"><h2>مكتبة الأستاذ</h2>
+<p class="lead">${filesOf(docs.length)} فيها أكثر من ${Math.floor(docs.reduce((n, d) => n + d.pages, 0) / 100) * 100} صفحة من الملخّصات والتمارين والحلول المفصّلة، تقرؤها هنا مباشرة.</p>
+${shelf(up, pick, ' strip')}</div></section>
 ${posts.length ? `
 <section class="sheet"><div class="wrap"><h2>جديد الموقع</h2>${rows(up, posts.slice(0, 8))}</div></section>` : ''}
 <section id="app" class="sheet app"><div class="wrap">
@@ -237,11 +263,11 @@ ${posts.length ? `
 
 // البكالوريا: ستّة أقسام، وفي كل قسم وحداته
 function hub(s, posts) {
-  const own = at(posts, s.id);
+  const own = own1(at(posts, s.id));
   return layout({
     title: `${s.t}: ${NAME}`, desc: `${s.places.map(p => p.t).join('، ')}.`, p: `${s.id}/`, here: `${s.id}/`, cls: 'list',
     body: up => `${head(up, s.gem, s.t, s.d)}
-<section><div class="wrap"><ul class="cards places">${s.places.map(p => card(up, `${p.id}/`, p.gem, p.t, at(posts, p.id).length)).join('')}</ul></div></section>
+<section><div class="wrap"><ul class="cards places">${s.places.map(p => card(up, `${p.id}/`, p.gem, p.t, amount(at(posts, p.id)))).join('')}</ul></div></section>
 ${own.length ? `<section class="sheet"><div class="wrap"><h2>مقالات عن ${s.t}</h2>${rows(up, own)}</div></section>` : ''}
 <div class="wrap">${add([s.t, `أضف مقالًا عامًّا في ${s.t}`])}</div>`,
   });
@@ -250,11 +276,11 @@ const trailOf = (up, c) => { const par = c.id.includes('/') ? byId[c.id.split('/
 
 // قسم بوحداته: أيقونة لكل وحدة
 function units(c, posts) {
-  const own = at(posts, c.id, '');
+  const own = own1(at(posts, c.id, ''));
   return layout({
     title: `${c.t}: ${NAME}`, desc: `${c.d} ${c.units.map(u => u.s).join('، ')}.`, p: `${c.id}/`, here: `${c.id.split('/')[0]}/`, cls: 'list',
     body: up => `${head(up, c.gem, c.t, c.d, trailOf(up, c))}
-<section><div class="wrap"><ul class="cards stars">${c.units.map(u => card(up, `${c.id}/${u.slug}/`, u.gem, u.s, inUnit(posts, c, u).length, u.note)).join('')}</ul>${STREAMS.includes(c.id) ? `<h3 class="kind">تدرّب على البكالوريا</h3><ul class="chips">${BACS.filter(p => !STREAMS.includes(p.id)).map(p => `<li><a href="${up}${p.id}/${p.full ? c.gem + '/' : ''}">${still(up, p.gem, 44)}<span>${p.t}</span></a></li>`).join('')}</ul>` : ''}</div></section>
+<section><div class="wrap"><ul class="cards stars">${c.units.map(u => card(up, `${c.id}/${u.slug}/`, u.gem, u.s, amount(inUnit(posts, c, u)), u.note)).join('')}</ul>${STREAMS.includes(c.id) ? `<h3 class="kind">تدرّب على البكالوريا</h3><ul class="chips">${BACS.filter(p => !STREAMS.includes(p.id)).map(p => `<li><a href="${up}${p.id}/${p.full ? c.gem + '/' : ''}">${still(up, p.gem, 44)}<span>${p.t}</span></a></li>`).join('')}</ul>` : ''}</div></section>
 ${own.length ? `<section class="sheet"><div class="wrap"><h2>${c.full ? 'مواضيع للشعب الثلاث' : `مقالات في ${c.t}`}</h2>${rows(up, own)}</div></section>` : ''}
 <div class="wrap">${add([c.t, c.full ? 'أضف موضوعًا للشعب الثلاث' : 'أضف مقالًا خارج الوحدات'])}</div>`,
   });
@@ -263,40 +289,68 @@ ${own.length ? `<section class="sheet"><div class="wrap"><h2>${c.full ? 'موا�
 // صفحة الوحدة: مقالاتها، ثم الوحدة نفسها في الأقسام الأخرى، ثم باقي الوحدات
 const KINDS = [['s', 'ملخّصات الدرس'], ['e', 'تمارين وحلول'], ['g', 'أدلّة وكتب'], ['v', 'فيديو'], ['o', 'مقالات أخرى']];
 function unit(c, u, posts) {
-  const l = inUnit(posts, c, u), kinds = KINDS.filter(([k]) => l.some(p => p.k === k)), i = c.units.indexOf(u);
+  const every = inUnit(posts, c, u), D = lib(every), l = own1(every), kinds = KINDS.filter(([k]) => l.some(p => p.k === k)), i = c.units.indexOf(u);
   const twin = c.id === '2as' ? [] : PLACES.filter(p => p !== c && p.id !== '2as').map(p => [p, same(p, u.gem)]).filter(x => x[1]);
   const inApp = c.app.includes(u.gem), three = STREAMS.includes(c.id);
   const where = `${c.t} / ${u.t}`, wide = three && ALL3_UNITS.find(x => x.gem === u.gem);
   return layout({
-    title: `${u.t}، ${c.t}: ${NAME}`, desc: c.full ? `${c.t} لشعبة ${u.t}، مع التصحيح.` : `${u.t} في قسم ${c.t}: ملخّصات وتمارين وحلول.`, p: `${c.id}/${u.slug}/`, here: `${c.id.split('/')[0]}/`, cls: 'list unit', index: l.length > 0,
+    title: `${u.t}، ${c.t}: ${NAME}`, desc: c.full ? `${c.t} لشعبة ${u.t}، مع التصحيح.` : `${u.t} في قسم ${c.t}: ملخّصات وتمارين وحلول.`, p: `${c.id}/${u.slug}/`, here: `${c.id.split('/')[0]}/`, cls: 'list unit', index: every.length > 0,
     body: up => `${head(up, u.gem, u.t, u.note, [trailOf(up, c), `<a href="${up}${c.id}/">${c.t}</a>`].filter(Boolean).join('<i>‹</i>'))}
 <section><div class="wrap">${add([where, c.full ? 'أضف موضوعًا هنا' : 'أضف مقالًا هنا'], ...(c.full ? [[c.t, 'أضفه للشعب الثلاث']] : wide ? [[`${ALL3} / ${wide.t}`, 'أضفه في الشعب الثلاث']] : []))}
-${l.length ? (kinds.length > 1 ? kinds.map(([k, t]) => `<h3 class="kind">${t}</h3>${rows(up, l.filter(p => p.k === k))}`).join('') : rows(up, l)) : `<div class="empty"><p>${c.full ? 'في التطبيق الآن 21 موضوعًا تحضيريًّا مع التصحيح المفصّل، مجانًا ودون إنترنت.' : inApp ? 'ملفات هذه الوحدة موجودة الآن في التطبيق، مجانًا ودون إنترنت.' : 'أول مقال في هذه الوحدة في الطريق.'}</p>${inApp ? `<a class="btn" href="${up}#app">${svg.down}<span>حمّل التطبيق</span></a>` : `<a class="btn ghost" href="${up}${c.id}/">عد إلى باقي الوحدات</a>`}</div>`}
+${SHELVES.map(([t, k]) => [t, D.filter(d => k.includes(d.k))]).filter(x => x[1].length).map(([t, x], i, a) => `${a.length > 1 ? `<h3 class="kind">${t}</h3>` : ''}${shelf(up, x)}`).join('')}
+${D.length && l.length && kinds.length < 2 ? '<h3 class="kind">مقالات</h3>' : ''}${l.length ? (kinds.length > 1 ? kinds.map(([k, t]) => `<h3 class="kind">${t}</h3>${rows(up, l.filter(p => p.k === k))}`).join('') : rows(up, l)) : D.length ? '' : `<div class="empty"><p>${c.full ? 'في التطبيق الآن 21 موضوعًا تحضيريًّا مع التصحيح المفصّل، مجانًا ودون إنترنت.' : inApp ? 'ملفات هذه الوحدة موجودة الآن في التطبيق، مجانًا ودون إنترنت.' : 'أول مقال في هذه الوحدة في الطريق.'}</p>${inApp ? `<a class="btn" href="${up}#app">${svg.down}<span>حمّل التطبيق</span></a>` : `<a class="btn ghost" href="${up}${c.id}/">عد إلى باقي الوحدات</a>`}</div>`}
 ${twin.length ? `<h3 class="kind">الوحدة نفسها في أقسام أخرى</h3><ul class="chips">${twin.map(([p, w]) => { const n = at(posts, p.id, w.slug).length; return `<li><a href="${up}${p.id}/${w.slug}/">${still(up, p.gem, 44)}<span>${p.t}${n ? ` (${n})` : ''}</span></a></li>`; }).join('')}</ul>` : ''}</div></section>
 <section class="sheet others"><div class="wrap"><h2>${c.full ? 'باقي الشعب' : 'باقي الوحدات'}</h2><ul class="rail">${[...c.units.slice(i + 1), ...c.units.slice(0, i)].map(w => `<li><a href="${up}${c.id}/${w.slug}/">${still(up, w.gem, 92)}<span>${w.s}</span></a></li>`).join('')}</ul></div></section>`,
   });
 }
 
 function section(s, posts) {
-  const list = listed(posts, s);
+  const every = listed(posts, s), D = every.filter(p => p.lib), list = own1(every), G = new Map();
+  // الملخّصات حسب السنة، والتمارين حسب الوحدة
+  for (const d of D) { const w = d.in.map(unitOf).find(Boolean), k = s.id === 'tamarin' ? `${y2(d) ? 2 : 3}-${w.gem}` : s.id === 'mulakhasat' ? `${y2(d) ? 2 : 3}` : ''; G.has(k) || G.set(k, { w, y: y2(d), l: [] }); G.get(k).l.push(d); }
+  const g = [...G].map(([k, v]) => ({ id: `w${k}`, ...v, t: s.id === 'tamarin' ? (k === '3-lim' ? 'النهايات والاشتقاقية' : v.w.s) : level(v.l[0]) })), years = s.id === 'tamarin' ? [[false, 'السنة الثالثة ثانوي'], [true, 'السنة الثانية ثانوي']] : [];
   return layout({
     title: `${s.t}: ${NAME}`, desc: s.d, p: `${s.id}/`, here: `${s.id}/`, cls: 'list',
     body: up => `${head(up, s.gem, s.t, s.d)}
-<section><div class="wrap">${add([s.t, `أضف مقالًا في ${s.t}`])}
-${list.length ? rows(up, list) : `<div class="empty"><p>أول مقال في هذا القسم في الطريق.</p><a class="btn" href="${up}bac/">تصفّح وحدات البكالوريا</a></div>`}</div></section>`,
+<section${years.length || list.length || !D.length ? '' : ' class="mine-only bare"'}><div class="wrap">${add([s.t, `أضف مقالًا في ${s.t}`])}
+${years.map(([y, t]) => `<h3 class="kind">${t}</h3><ul class="chips">${g.filter(x => x.y === y).map(x => `<li><a href="#${x.id}">${still(up, x.w.gem, 44)}<span>${x.t}</span></a></li>`).join('')}</ul>`).join('')}
+${list.length ? rows(up, list) : D.length ? '' : `<div class="empty"><p>أول مقال في هذا القسم في الطريق.</p><a class="btn" href="${up}bac/">تصفّح وحدات البكالوريا</a></div>`}</div></section>
+${g.map((x, i) => `<section class="group${i % 2 ? '' : ' sheet'}" id="${x.id}"><div class="wrap">${g.length > 1 ? `<h2>${x.t}</h2>${s.id === 'tamarin' ? `<p class="lead">${level(x.l[0])}</p>` : ''}` : ''}${shelf(up, x.l)}</div></section>`).join('')}`,
+  });
+}
+
+// صفحة الملف: غلافه ووصفه وفهرسه، ومنها يُفتح القارئ
+function docPage(d) {
+  const reads = d.parts.map(p => ({ s: p.s, b: p.b, n: p.n, t: d.parts.length > 1 ? `${d.t.split(': ')[0]}، ${p.l}` : d.t, toc: p.toc })), one = d.parts.length === 1, w = d.in.map(unitOf).find(Boolean);
+  const near = docs.filter(q => q !== d && q.in.some(a => d.in.some(b => a.u && a.c === b.c && a.u === b.u))).sort((a, b) => order(a) - order(b) || (a.t.split(': ')[0] === d.t.split(': ')[0] ? -1 : 1)).slice(0, 8);
+  const top = p => p.toc.filter(x => x[0] === 0 && x[1] !== 'الغلاف'), item = (i, [, t, n, sub]) => `<li><button data-read="${i}" data-page="${n}"><span><b>${esc(t)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span><i>${n}</i></button></li>`;
+  const toc = d.parts.map((p, i) => [p, i, top(p)]).filter(x => x[2].length > 1);
+  const ld = { '@context': 'https://schema.org', '@type': 'LearningResource', name: d.t, description: d.d, inLanguage: 'ar', educationalLevel: level(d), image: SITE + d.cover, author: { '@type': 'Person', name: TEACHER }, isAccessibleForFree: true };
+  return layout({
+    title: `${d.t}، ${level(d)}`, desc: d.d, p: d.h, here: y2(d) ? '2as/' : d.k === 'k' ? 'kutub/' : 'bac/', image: d.cover, cls: 'file', reads,
+    extra: `\n<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>`,
+    body: up => `${head(up, w.gem, esc(d.t), streams(d), `<a href="${up}${y2(d) ? '2as' : 'bac'}/">${level(d)}</a>`)}
+<section><div class="wrap opened">
+<${one ? 'button data-read="0" aria-label="اقرأ الملف"' : 'div'} class="cov">${bk(up, d.cover, false)}</${one ? 'button' : 'div'}>
+<div class="inf"><p>${esc(d.d)}</p>${d.b.length ? `<ul class="ticks">${d.b.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
+${one ? `<button class="btn big" data-read="0">${svg.book}<span data-word>اقرأ الملف</span></button><p class="meta">${pagesOf(d.pages)}، للقراءة في الموقع</p>` : `<ol class="parts">${d.parts.map((p, i) => `<li><button data-read="${i}">${bk(up, p.c)}<span><b>${esc(p.l)}</b><small>${pagesOf(p.n)}</small><em data-word>اقرأ</em></span></button></li>`).join('')}</ol>`}
+<button class="btn ghost" data-share>شارك الملف</button></div></div></section>
+${toc.length ? `<section class="sheet"><div class="wrap narrow"><h2>محتوى الملف</h2><div class="faq">${toc.map(([p, i, l]) => `<details${toc.length === 1 && l.length < 16 ? ' open' : ''}><summary>${one ? 'الفهرس' : esc(p.l)}</summary><ul class="toc">${l.map(x => item(i, x)).join('')}</ul></details>`).join('')}</div></div></section>` : ''}
+${near.length ? `<section><div class="wrap"><h2>من الوحدة نفسها</h2>${shelf(up, near)}</div></section>` : ''}
+<section class="sheet others"><div class="wrap"><h3 class="kind">تجده في</h3><ul class="chips">${d.in.map(x => { const c = byId[x.c], u = unitOf(x); return `<li><a href="${up}${x.c}/${u ? `${u.slug}/` : ''}">${still(up, c.gem, 44)}<span>${c.t}${d.in.filter(y => y.c === x.c).length > 1 ? `، ${u.s}` : ''}</span></a></li>`; }).join('')}</ul></div></section>`,
   });
 }
 
 function article(p, posts) {
   const c = home1(p), x = p.in[0], w = x && unitOf(x), near = q => p.in.some(a => q.in.some(b => a.c === b.c && a.u === b.u)) ? 2 : p.in.some(a => q.in.some(b => a.c === b.c)) ? 1 : 0;
-  const more = posts.filter(q => q.n !== p.n).sort((a, b) => near(b) - near(a)).slice(0, 3);
+  const reads = [], text = render(p.text, p.map, '../../', p.t, reads), more = posts.filter(q => q.n !== p.n).sort((a, b) => near(b) - near(a)).slice(0, 3);
   const ld = { '@context': 'https://schema.org', '@type': 'Article', headline: p.t, datePublished: p.at, dateModified: p.up, inLanguage: 'ar', image: SITE + (p.cover || 'og.jpg'), author: { '@type': 'Person', name: TEACHER }, mainEntityOfPage: `${SITE}a/${p.n}/` };
   return layout({
-    title: p.t, desc: p.x || `${label(p)}: ${p.t}`, p: `a/${p.n}/`, here: c ? `${c.id.split('/')[0]}/` : '', math: p.math, image: p.cover || 'og.jpg', cls: 'post',
+    title: p.t, desc: p.x || `${label(p)}: ${p.t}`, p: `a/${p.n}/`, here: c ? `${c.id.split('/')[0]}/` : '', math: p.math, image: p.cover || 'og.jpg', cls: 'post', reads: reads.length ? reads : null,
     extra: `\n<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>`,
     body: up => `<article>${head(up, icon(p), esc(p.t), `<time datetime="${p.at}">${day(p.at)}</time>`, c ? [`<a href="${up}${c.id}/">${c.t}</a>`, w && `<a href="${up}${c.id}/${w.slug}/">${w.s}</a>`].filter(Boolean).join('<i>‹</i>') : '')}
 <div class="wrap prose">${p.v ? `<button class="yt" data-yt="${p.v}" aria-label="شغّل الفيديو">${p.vt ? `<img src="${up}${p.vt.src}" width="${p.vt.w}" height="${p.vt.h}" alt="">` : ''}${still(up, 'video', 110)}</button>` : ''}
-${render(p.text, p.map, up, p.t)}
+${text}
 <div class="end"><button class="btn" data-share>شارك المقال</button><a class="btn ghost" href="${up}#app">حمّل التطبيق</a><a class="btn ghost mine-only" href="https://github.com/${REPO}/issues/${p.n}">عدّل أو احذف</a></div></div></article>
 ${more.length ? `<section class="sheet"><div class="wrap"><h2>اقرأ أيضًا</h2>${rows(up, more)}</div></section>` : ''}`,
   });
@@ -313,7 +367,7 @@ function panel(posts) {
 ${SECTIONS.filter(s => !s.units && !s.places).map(s => `<a href="${esc(NEW(s.t))}">${still(up, s.gem, 58)}<span>${s.t}</span></a>`).join('')}</div></div></section>
 <section class="sheet"><div class="wrap narrow"><h2>في الاستمارة</h2>
 <ol class="steps one"><li><h3>العنوان</h3><p>اكتبه في الخانة الأولى. خانة «المكان» مملوءة وحدها، فلا تغيّرها.</p></li>
-<li><h3>النص والملفات</h3><p>اكتب النص إن شئت، ثم ارفع الصور أو ملفات PDF في خانتها، وانتظر حتى يكتمل الرفع.</p></li>
+<li><h3>النص والملفات</h3><p>اكتب النص إن شئت، ثم ارفع الصور أو ملفات PDF في خانتها، وانتظر حتى يكتمل الرفع. تُعرض ملفات PDF للقراءة في الموقع دون زر تحميل.</p></li>
 <li><h3>انشر</h3><p>اضغط الزر الأخضر في الأسفل. يظهر المقال في وحدته بعد دقيقتين.</p></li></ol>
 <p>لكتابة معادلة ضعها بين علامتي دولار: <code dir="ltr">$f(x)=e^{x}-1$</code></p></div></section>
 <section><div class="wrap narrow"><h2>مقالاتك</h2>${posts.length ? `<p class="lead">للتعديل: افتح المقال، ثم النقاط الثلاث أعلى النص، ثم <span class="key" dir="ltr">Edit</span>. وللحذف: انزل إلى آخر الصفحة واضغط <span class="key" dir="ltr">Close issue</span></p><ul class="mine">${posts.map(p => `<li><span><b>${esc(p.t)}</b><span class="mt">${label(p)}</span></span><a class="btn ghost" href="https://github.com/${REPO}/issues/${p.n}">عدّل أو احذف</a></li>`).join('')}</ul>` : '<p class="lead">لم تنشر شيئًا بعد. مقالك الأول يظهر هنا.</p>'}</div></section>`,
@@ -342,17 +396,20 @@ for (const i of raw) {
   note(i.number, p.in.length ? `نُشر مقالك ✅ في: ${label(p)}\n\nيظهر في الموقع بعد دقيقة: ${SITE}a/${p.n}/` : `نُشر مقالك ✅ في «جديد الموقع» وحده، لأن خانة «المكان في الموقع» فارغة أو غير معروفة. لوضعه في وحدته اضغط Edit واكتب فيها مثلًا: ثالثة رياضيات / المتتاليات العددية\n\n${SITE}a/${p.n}/`);
 }
 posts.sort((a, b) => b.at.localeCompare(a.at));
+const all = [...docs, ...posts];
 for (const d of ['a', 'media']) for (const n of fs.existsSync(path.join(OUT, d)) ? fs.readdirSync(path.join(OUT, d)) : []) if (!posts.some(p => String(p.n) === n)) fs.rmSync(path.join(OUT, d, n), { recursive: true });
 const pages = [''];
-write('index.html', home(posts));
-for (const s of SECTIONS) { write(`${s.id}/index.html`, s.places ? hub(s, posts) : s.units ? units(s, posts) : section(s, posts)); pages.push(`${s.id}/`); }
-for (const c of BACS) { write(`${c.id}/index.html`, units(c, posts)); pages.push(`${c.id}/`); }
-for (const c of PLACES) for (const u of c.units) { write(`${c.id}/${u.slug}/index.html`, unit(c, u, posts)); if (inUnit(posts, c, u).length) pages.push(`${c.id}/${u.slug}/`); }
+write('index.html', home(all));
+for (const s of SECTIONS) { write(`${s.id}/index.html`, s.places ? hub(s, all) : s.units ? units(s, all) : section(s, all)); pages.push(`${s.id}/`); }
+for (const c of BACS) { write(`${c.id}/index.html`, units(c, all)); pages.push(`${c.id}/`); }
+for (const c of PLACES) for (const u of c.units) { write(`${c.id}/${u.slug}/index.html`, unit(c, u, all)); if (inUnit(all, c, u).length) pages.push(`${c.id}/${u.slug}/`); }
 for (const p of posts) write(`a/${p.n}/index.html`, article(p, posts));
+for (const d of fs.existsSync(path.join(OUT, 'k')) ? fs.readdirSync(path.join(OUT, 'k')) : []) if (!['c', 'd'].includes(d) && !docs.some(x => x.id === d)) fs.rmSync(path.join(OUT, 'k', d), { recursive: true });
+for (const d of docs) { write(`${d.h}index.html`, docPage(d)); pages.push(d.h); }
 write('nashr/index.html', panel(posts));
 write('privacy.html', layout({ title: `سياسة الخصوصية: ${NAME}`, desc: 'تطبيق «منارة الرياضيات» وموقعه لا يجمعان أي بيانات شخصية.', p: 'privacy.html', cls: 'post doc', body: () => `<div class="wrap prose">${fs.readFileSync(new URL('privacy.html', import.meta.url), 'utf8')}</div>` }).replaceAll('="../', '="./'));
 write('404.html', layout({ title: 'الصفحة غير موجودة', desc: 'هذه الصفحة غير موجودة.', index: false, cls: 'lost', body: () => `<section class="empty"><h1>لا توجد صفحة هنا</h1><p>قد يكون الرابط ناقصًا، أو حُذف المقال.</p><a class="btn" href="${new URL(SITE).pathname}">عد إلى الصفحة الرئيسية</a></section>` }).replace(/(href|src|data-up)="\.\//g, `$1="${new URL(SITE).pathname}`));
-write('posts.json', JSON.stringify([...posts.map(p => ({ h: `a/${p.n}/`, t: p.t, s: label(p), x: p.full, c: p.cover || `g/${icon(p)}.webp`, g: p.cover ? 0 : 1 })), ...PLACES.flatMap(c => c.units.map(u => ({ h: `${c.id}/${u.slug}/`, t: u.t, s: c.t, x: u.s, c: `g/${u.gem}.webp`, g: 1 }))), ...[...SECTIONS, ...BACS].map(s => ({ h: `${s.id}/`, t: s.t, s: 'قسم', x: s.d, c: `g/${s.gem}.webp`, g: 1 }))]));
+write('posts.json', JSON.stringify([...docs.map(d => ({ h: d.h, t: d.t, s: `${level(d)}، ${streams(d)}`, x: `${d.b.join(' ')} ${d.d}`, c: d.cover, g: 0 })), ...posts.map(p => ({ h: `a/${p.n}/`, t: p.t, s: label(p), x: p.full, c: p.cover || `g/${icon(p)}.webp`, g: p.cover ? 0 : 1 })), ...PLACES.flatMap(c => c.units.map(u => ({ h: `${c.id}/${u.slug}/`, t: u.t, s: c.t, x: u.s, c: `g/${u.gem}.webp`, g: 1 }))), ...[...SECTIONS, ...BACS].map(s => ({ h: `${s.id}/`, t: s.t, s: 'قسم', x: s.d, c: `g/${s.gem}.webp`, g: 1 }))]));
 write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${[...pages, 'privacy.html'].map(u => `<url><loc>${SITE}${u}</loc></url>`).join('')}${posts.map(p => `<url><loc>${SITE}a/${p.n}/</loc><lastmod>${p.up.slice(0, 10)}</lastmod></url>`).join('')}</urlset>\n`);
 write('rss.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0"><channel><title>${NAME}</title><link>${SITE}</link><description>جديد موقع منارة الرياضيات</description><language>ar</language>${posts.slice(0, 30).map(p => `<item><title>${esc(p.t)}</title><link>${SITE}a/${p.n}/</link><guid>${SITE}a/${p.n}/</guid><pubDate>${new Date(p.at).toUTCString()}</pubDate><description>${esc(p.x)}</description></item>`).join('')}</channel></rss>\n`);
-console.log(`بُني الموقع: ${posts.length} مقالات`);
+console.log(`بُني الموقع: ${docs.length} ملفًا و${posts.length} مقالات`);

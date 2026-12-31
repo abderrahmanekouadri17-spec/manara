@@ -36,7 +36,7 @@
   const run = () => {
     const w = norm(q.value).split(/\s+/).filter(Boolean).map(k => k.length > 4 && k.startsWith('ال') ? k.slice(2) : k); hits.replaceChildren();
     if (!w.length || !data) return;
-    const r = data.map(p => { const t = norm(p.t), x = norm(`${p.s} ${p.x}`); return [p, w.every(k => t.includes(k) || x.includes(k)) ? w.filter(k => t.includes(k)).length + 1 + (p.h.startsWith('a/') ? .5 : 0) : 0]; }).filter(x => x[1]).sort((a, b) => b[1] - a[1]).slice(0, 20);
+    const r = data.map(p => { const t = norm(p.t), x = norm(`${p.s} ${p.x}`); return [p, w.every(k => t.includes(k) || x.includes(k)) ? w.filter(k => t.includes(k)).length + 1 + (/^[ak]\//.test(p.h) ? .5 : 0) : 0]; }).filter(x => x[1]).sort((a, b) => b[1] - a[1]).slice(0, 20);
     if (!r.length) { hits.textContent = 'لا نتيجة لهذه الكلمات. جرّب كلمة أقصر.'; return; }
     const ul = document.createElement('ul'); ul.className = 'rows';
     for (const [p] of r) {
