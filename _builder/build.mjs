@@ -19,7 +19,7 @@ const NAME = 'منارة الرياضيات';
 const TEACHER = 'الأستاذ أحمد عبد الرحمان قوادري';
 
 // بصمة التصميم في عنوان الملفات: تتغيّر حين يتغيّر التصميم وحده، فلا تبقى نسخة قديمة في ذاكرة المتصفّح
-const VER = createHash('sha1').update(['style.css', 'app.js', 'gems.js', 'reader.js', 'reader.css'].map(f => fs.readFileSync(path.join(OUT, f))).join('')).digest('hex').slice(0, 8);
+const VER = createHash('sha1').update(['style.css', 'app.js', 'gems.js', 'reader.js', 'reader.css', 'rafa.js', 'rafa.css'].map(f => fs.readFileSync(path.join(OUT, f))).join('')).digest('hex').slice(0, 8);
 const MONTHS = ['جانفي', 'فيفري', 'مارس', 'أفريل', 'ماي', 'جوان', 'جويلية', 'أوت', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -133,7 +133,7 @@ const svg = {
   book: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5C10 5 7 4.6 3.5 5v13c3.500-.4 6.500 0 8.500 1.500 2-1.500 5-1.900 8.500-1.500V5C17 4.600 14 5 12 6.500Zm0 0V19"/></svg>',
   plus: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
 };
-function layout({ title, desc, body, p = '', here = '', math = false, image = 'og.jpg', extra = '', index = true, cls = '', reads = null }) {
+function layout({ title, desc, body, p = '', here = '', math = false, image = 'og.jpg', extra = '', index = true, cls = '', reads = null, js = '', at = '' }) {
   const up = '../'.repeat(p.split('/').filter(Boolean).length) || './';
   const nav = [['', 'الرئيسية'], ...SECTIONS.map(s => [`${s.id}/`, s.t]), ['#app', 'التطبيق']];
   return `<!DOCTYPE html>
@@ -158,12 +158,13 @@ ${math ? `<link rel="stylesheet" href="${up}katex/katex.min.css">\n` : ''}<link 
 <header class="bar"><div class="wrap">
 <a class="brand" href="${up}"><img src="${up}emblem.webp" width="52" height="52" alt=""><span>${NAME}</span></a>
 <button class="find" id="find" aria-label="ابحث في الموقع">${svg.find}</button>
-<nav aria-label="أقسام الموقع">${nav.map(([h, t]) => `<a href="${up}${h}"${h === here ? ' aria-current="page"' : ''}>${t}</a>`).join('')}<a class="mine-only" href="${up}nashr/"${here === 'nashr/' ? ' aria-current="page"' : ''}>النشر</a></nav>
+<nav aria-label="أقسام الموقع">${nav.map(([h, t]) => `<a href="${up}${h}"${h === here ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>
 </div></header>
 <main id="main">
 ${body(up)}
 </main>
-<footer><div class="wrap">
+${here === 'nashr/' ? '' : `<a class="mine-only fab" href="${up}nashr/${at}">${svg.plus}<span>ارفع ملفًّا</span></a>
+`}<footer><div class="wrap">
 <img src="${up}logo.webp" width="1200" height="501" alt="قوادري للرياضيات" loading="lazy">
 <p>من إعداد ${TEACHER}، ثانوية الشيخ نعيم النعيمي بالجلفة.</p>
 <p class="links"><a href="https://www.facebook.com/share/188XAU3Q8i/">فيسبوك</a><a href="https://youtube.com/channel/UCT9fXfyjOu1kSdBOljVjSug">يوتيوب</a><a href="${up}privacy.html">سياسة الخصوصية</a></p>
@@ -172,7 +173,7 @@ ${body(up)}
 <dialog id="seek" aria-label="البحث"><form method="dialog"><label for="q">ابحث في الموقع</label><div class="qrow"><input id="q" type="search" autocomplete="off" placeholder="مثال: الدوال الأسية"><button aria-label="إغلاق">${svg.shut}</button></div></form><div id="hits" role="status"></div></dialog>
 <script type="speculationrules">{"prefetch":[{"source":"document","where":{"href_matches":"${new URL(SITE).pathname}*"},"eagerness":"moderate"}]}</script>
 ${reads ? `<script type="application/json" id="docs">${JSON.stringify(reads).replace(/</g, '\\u003c')}</script>
-` : ''}<script src="${up}app.js?${VER}" defer></script><script src="${up}gems.js?${VER}" defer></script>${reads ? `<script src="${up}reader.js?${VER}" defer></script>` : ''}
+` : ''}<script src="${up}app.js?${VER}" defer></script><script src="${up}gems.js?${VER}" defer></script>${reads ? `<script src="${up}reader.js?${VER}" defer></script>` : ''}${js ? `<script src="${up}${js}?${VER}" defer></script>` : ''}
 </body>
 </html>
 `;
@@ -183,11 +184,12 @@ const byId = Object.fromEntries([...SECTIONS, ...BACS].map(s => [s.id, s]));
 const unitOf = x => byId[x.c].units?.find(u => u.slug === x.u);
 
 /* ---------- المكتبة: ملفات الأستاذ، تُقرأ في الموقع ولا تُحمَّل. بياناتها في maktaba.json ---------- */
-const KD = { s: '#17714f', g: '#7d5300', t: '#1d49b0', h: '#8a5e08', q: '#0b6b7d', k: '#0c2369', b: '#a11f3a', f: '#5b2b9c', m: '#96450f' };       // لون كل نوع
-const SHELVES = [['الدرس والتمارين', 'sgthqk'], ['التحضير للبكالوريا', 'bfm']];
-const docs = JSON.parse(fs.readFileSync(new URL('maktaba.json', import.meta.url), 'utf8')).map(d => ({ ...d, lib: true, n: `k${d.id}`, h: `k/${d.id}/`, cover: d.parts[0].c, pages: d.parts.reduce((n, p) => n + p.n, 0),
-  in: d.in.map(x => { const [, c, g, p, l] = x.match(/^(.*?):(\w*)(?:@(\d+)\|(.+))?$/); return { c, u: g ? same(byId[c], g).slug : '', p: +p || 0, l }; }) }));
-const order = d => 'sgthqkbfm'.indexOf(d.k);
+const KD = { s: '#17714f', g: '#7d5300', t: '#1d49b0', h: '#8a5e08', q: '#0b6b7d', k: '#0c2369', b: '#a11f3a', f: '#5b2b9c', m: '#96450f', x: '#1f5f8b' };       // لون كل نوع
+const SHELVES = [['الدرس والتمارين', 'sgthqk'], ['التحضير للبكالوريا', 'bfm'], ['فروض ومواضيع كاملة', 'x']];
+const rafa = JSON.parse(fs.readFileSync(new URL('rafa.json', import.meta.url), 'utf8')).filter(d => d.parts?.every(p => fs.existsSync(path.join(OUT, `${p.s}.bin`))));
+const docs = [...JSON.parse(fs.readFileSync(new URL('maktaba.json', import.meta.url), 'utf8')), ...rafa].map(d => ({ ...d, lib: true, n: `k${d.id}`, h: `k/${d.id}/`, cover: d.parts[0].c, pages: d.parts.reduce((n, p) => n + p.n, 0),
+  in: d.in.map(x => { const [, c, g, p, l] = x.match(/^(.*?):(\w*)(?:@(\d+)\|(.+))?$/) || [], w = g && byId[c]?.units && same(byId[c], g); return byId[c] && (!g || w) ? { c, u: g ? w.slug : '', p: +p || 0, l } : null; }).filter(Boolean) })).filter(d => d.in.length);
+const order = d => 'sgthqkbfmx'.indexOf(d.k);
 const y2 = d => d.in.some(x => x.c === '2as'), y3 = d => d.in.some(x => /^bac\/3/.test(x.c)), YEAR = y => y ? 'السنة الثانية ثانوي' : 'السنة الثالثة ثانوي';
 const level = d => y2(d) && y3(d) ? 'السنتان الثانية والثالثة ثانوي' : YEAR(y2(d));
 const streams = d => d.id === '40' ? 'تسيير واقتصاد' : d.id === '79' ? 'علوم تجريبية، رياضيات، تقني رياضي، تسيير واقتصاد' : y2(d) || STREAMS.every(s => d.in.some(x => x.c === s)) ? 'علوم تجريبية، رياضيات، تقني رياضي' : [['bac/3se', 'علوم تجريبية'], ['bac/3m', 'رياضيات'], ['bac/3tm', 'تقني رياضي']].filter(([c]) => d.in.some(x => x.c === c)).map(x => x[1]).join('، ');
@@ -214,21 +216,22 @@ const row = (up, p) => `<li><a href="${up}a/${p.n}/">${thumb(up, p)}<span class=
 const rows = (up, l) => `<ul class="rows">${l.map(p => row(up, p)).join('')}</ul>`;
 const card = (up, href, g, t, n = '', note = '') => `<li style="--tint:${tint(g)}"><a href="${up}${href}">${gem(up, g)}<b>${t}</b>${note ? `<span>${note}</span>` : ''}${n ? `<span>${n}</span>` : ''}</a></li>`;
 const head = (up, g, h, sub, trail = '') => `<section class="head" style="--tint:${tint(g, .16)}"><div class="wrap">${gem(up, g, false)}<div>${trail ? `<p class="path">${trail}</p>` : ''}<h1>${h}</h1>${sub ? `<p>${sub}</p>` : ''}</div></div></section>`;
-const add = (...l) => `<div class="mine-only add">${l.map(([where, t], i) => `<a class="btn${i ? ' ghost' : ''}" href="${esc(NEW(where))}">${i ? '' : svg.plus}<span>${t}</span></a>`).join('')}</div>`;
+const spot = (c, gem = '') => `?c=${c}${gem ? `&u=${gem}` : ''}`;
+const add = (...l) => `<div class="mine-only add">${l.map(([where, t]) => `<a class="btn ghost" href="${esc(NEW(where))}"><span>${t}</span></a>`).join('')}</div>`;
 
 const SOLVED = 'hbfm', has = (D, k) => D.some(d => d.lib && k.includes(d.k));
-const what = (D, many = false) => [has(D, 's') && (many ? 'ملخّصات' : 'ملخّص'), has(D, SOLVED) ? 'تمارين محلولة' : has(D, 'tq') && 'تمارين'].filter(Boolean).join(' و');
+const what = (D, many = false) => [has(D, 's') && (many ? 'ملخّصات' : 'ملخّص'), has(D, SOLVED) ? 'تمارين محلولة' : has(D, 'tq') && 'تمارين', has(D, 'x') && (many || !D.some(d => d.k !== 'x')) && 'فروض ومواضيع'].filter(Boolean).join(' و');
 const years = D => D.some(y2) && D.some(y3) ? 'للسنتين الثانية والثالثة ثانوي' : D.some(y2) ? 'للسنة الثانية ثانوي' : 'للسنة الثالثة ثانوي';
 const seo = (c, D) => ({
   '2as': `رياضيات السنة الثانية ثانوي: ${what(D, true)}`, bac: `رياضيات البكالوريا: ${what(D, true)}`, adilla: 'الأدلة الذهبية في الرياضيات للبكالوريا', kutub: `كتب ${TEACHER} في الرياضيات`,
   mulakhasat: `ملخّصات دروس الرياضيات ${years(D.filter(d => d.k === 's'))}`, tamarin: `تمارين محلولة في الرياضيات ${years(D)}`, 'bac/dz': 'تمارين البكالوريات الجزائرية في الرياضيات مع الحلول', 'bac/ajnabi': 'تمارين البكالوريات الأجنبية في الرياضيات مع الحلول', 'bac/muqtaraha': 'تمارين مقترحة في الرياضيات للبكالوريا مع الحلول', 'bac/mawadi': 'مواضيع تحضيرية مقترحة في الرياضيات للبكالوريا',
 })[c.id] || (STREAMS.includes(c.id) ? `${c.t}: ${what(D, true)} في الرياضيات للبكالوريا` : `${c.t}: ${NAME}`);
-const seoUnit = (c, u, D) => { const t = u.t.length > 34 || /[(:]/.test(u.t) ? u.s : u.t, w = what(D); return !D.length ? `${u.t}، ${c.t}: ${NAME}` : c.id === '2as' ? `${t}، رياضيات السنة الثانية ثانوي: ${w}` : c.id === 'bac/dz' ? `${t} في البكالوريات الجزائرية: تمارين محلولة` : c.id === 'bac/ajnabi' ? `${t} في البكالوريات الأجنبية: تمارين محلولة` : c.id === 'bac/muqtaraha' ? `${t}: تمارين مقترحة للبكالوريا مع الحلول` : c.id === 'adilla' ? `${t}: من الأدلة الذهبية للبكالوريا` : `${t}: ${w}، ${c.t}`; };
+const seoUnit = (c, u, D) => { const t = u.t.length > 34 || /[(:]/.test(u.t) ? u.s : u.t, w = what(D); return !D.length ? `${u.t}، ${c.t}: ${NAME}` : c.full ? `مواضيع تحضيرية للبكالوريا في الرياضيات، ${u.t}` : c.id === '2as' ? `${t}، رياضيات السنة الثانية ثانوي: ${w}` : c.id === 'bac/dz' ? `${t} في البكالوريات الجزائرية: تمارين محلولة` : c.id === 'bac/ajnabi' ? `${t} في البكالوريات الأجنبية: تمارين محلولة` : c.id === 'bac/muqtaraha' ? `${t}: تمارين مقترحة للبكالوريا مع الحلول` : c.id === 'adilla' ? `${t}: من الأدلة الذهبية للبكالوريا` : `${t}: ${w}، ${c.t}`; };
 // رمز إثبات الملكية من جوجل، إن وُجد
 const GOOGLE = fs.existsSync(new URL('google.txt', import.meta.url)) ? fs.readFileSync(new URL('google.txt', import.meta.url), 'utf8').trim() : '';
 
 function home(all) {
-  const posts = own1(all), pick = ['78', '79', '27', '01', '49', '18', '08', '20', '77', '28', '74', '42', '36', '54'].map(i => docs.find(d => d.id === i));
+  const posts = own1(all), fresh = docs.filter(d => d.at).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 10), pick = ['78', '79', '27', '01', '49', '18', '08', '20', '77', '28', '74', '42', '36', '54'].map(i => docs.find(d => d.id === i));
   return layout({
     title: `${NAME}: موقع ${TEACHER}`, desc: 'ملخّصات وتمارين محلولة ومواضيع البكالوريا في الرياضيات، لتلاميذ السنتين الثانية والثالثة ثانوي في الجزائر. تُقرأ مجانًا دون تسجيل، ومعها تطبيق مجاني لهواتف أندرويد.', cls: 'home',
     extra: `${GOOGLE ? `<meta name="google-site-verification" content="${esc(GOOGLE)}">` : ''}<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'WebSite', name: NAME, alternateName: ['موقع منارة الرياضيات', 'الأستاذ عبد الرحمان للرياضيات'], url: SITE, inLanguage: 'ar', image: `${SITE}og.jpg`, publisher: { '@type': 'Person', name: 'أحمد عبد الرحمان قوادري', jobTitle: 'أستاذ الرياضيات', worksFor: { '@type': 'HighSchool', name: 'ثانوية الشيخ نعيم النعيمي', address: 'الجلفة، الجزائر' }, sameAs: ['https://youtube.com/channel/UCT9fXfyjOu1kSdBOljVjSug', 'https://www.facebook.com/share/188XAU3Q8i/'] } })}</script>`,
@@ -247,6 +250,8 @@ function home(all) {
 <section class="sheet lib"><div class="wrap"><h2>مكتبة الأستاذ</h2>
 <p class="lead">${filesOf(docs.length)} فيها أكثر من ${Math.floor(docs.reduce((n, d) => n + d.pages, 0) / 100) * 100} صفحة من الملخّصات والتمارين والحلول المفصّلة، تقرؤها هنا مباشرة.</p>
 ${shelf(up, pick, ' strip')}</div></section>
+${fresh.length ? `
+<section><div class="wrap"><h2>جديد المكتبة</h2>${shelf(up, fresh, ' strip')}</div></section>` : ''}
 ${posts.length ? `
 <section class="sheet"><div class="wrap"><h2>جديد الموقع</h2>${rows(up, posts.slice(0, 8))}</div></section>` : ''}
 <section id="app" class="sheet app"><div class="wrap">
@@ -295,9 +300,10 @@ const trailOf = (up, c) => { const par = c.id.includes('/') ? byId[c.id.split('/
 function units(c, posts) {
   const own = own1(at(posts, c.id, ''));
   return layout({
-    title: seo(c, lib(at(posts, c.id))), desc: `${c.d} ${c.units.map(u => u.s).join('، ')}.`, p: `${c.id}/`, here: `${c.id.split('/')[0]}/`, cls: 'list', index: at(posts, c.id).length > 0,
+    title: seo(c, lib(at(posts, c.id))), desc: `${c.d} ${c.units.map(u => u.s).join('، ')}.`, p: `${c.id}/`, here: `${c.id.split('/')[0]}/`, cls: 'list', index: at(posts, c.id).length > 0, at: spot(c.id),
     body: up => `${head(up, c.gem, c.t, c.d, trailOf(up, c))}
 <section><div class="wrap">${c.id === 'adilla' ? `<h3 class="kind">الأدلة كاملة</h3>${shelf(up, docs.filter(d => d.k === 'g'))}<h3 class="kind">حسب الوحدة</h3>` : ''}<ul class="cards stars">${c.units.map(u => card(up, `${c.id}/${u.slug}/`, u.gem, u.s, amount(inUnit(posts, c, u)), u.note)).join('')}</ul>${STREAMS.includes(c.id) ? `<h3 class="kind">تدرّب على البكالوريا</h3><ul class="chips">${BACS.filter(p => !STREAMS.includes(p.id)).map(p => `<li><a href="${up}${p.id}/${p.full ? c.gem + '/' : ''}">${still(up, p.gem, 44)}<span>${p.t}</span></a></li>`).join('')}</ul>` : ''}</div></section>
+${c.id !== 'adilla' && !c.full && lib(at(posts, c.id, '')).length ? `<section class="sheet"><div class="wrap"><h2>${lib(at(posts, c.id, '')).every(d => d.k === 'x') ? 'فروض واختبارات ومواضيع' : 'ملفات عامّة'}</h2>${shelf(up, lib(at(posts, c.id, '')))}</div></section>` : ''}
 ${own.length ? `<section class="sheet"><div class="wrap"><h2>${c.full ? 'مواضيع للشعب الثلاث' : `مقالات في ${c.t}`}</h2>${rows(up, own)}</div></section>` : ''}
 <div class="wrap">${add([c.t, c.full ? 'أضف موضوعًا للشعب الثلاث' : 'أضف مقالًا خارج الوحدات'])}</div>`,
   });
@@ -311,7 +317,7 @@ function unit(c, u, posts) {
   const inApp = c.app.includes(u.gem), three = STREAMS.includes(c.id);
   const where = `${c.t} / ${u.t}`, wide = three && ALL3_UNITS.find(x => x.gem === u.gem);
   return layout({
-    title: seoUnit(c, u, D), desc: c.full ? `${c.t} لشعبة ${u.t}، مع التصحيح.` : D.length ? `${u.t} في الرياضيات، ${c.t}: ${filesOf(D.length)} ${D.length > 2 ? 'فيها' : D.length === 2 ? 'فيهما' : 'فيه'} ${c.id === 'adilla' ? 'الدرس والطرائق والأمثلة' : what(D) || 'الدرس والأمثلة'}، من إعداد ${TEACHER}. القراءة مجانية داخل الموقع.` : `${u.t} في قسم ${c.t}.`, p: `${c.id}/${u.slug}/`, here: `${c.id.split('/')[0]}/`, cls: 'list unit', index: every.length > 0,
+    title: seoUnit(c, u, D), desc: c.full ? `${c.t} لشعبة ${u.t}، مع التصحيح.` : D.length ? `${u.t} في الرياضيات، ${c.t}: ${filesOf(D.length)} ${D.length > 2 ? 'فيها' : D.length === 2 ? 'فيهما' : 'فيه'} ${c.id === 'adilla' ? 'الدرس والطرائق والأمثلة' : what(D) || 'الدرس والأمثلة'}، من إعداد ${TEACHER}. القراءة مجانية داخل الموقع.` : `${u.t} في قسم ${c.t}.`, p: `${c.id}/${u.slug}/`, here: `${c.id.split('/')[0]}/`, cls: 'list unit', index: every.length > 0, at: spot(c.id, u.gem),
     body: up => `${head(up, u.gem, u.t, u.note, [trailOf(up, c), `<a href="${up}${c.id}/">${c.t}</a>`].filter(Boolean).join('<i>‹</i>'))}
 <section><div class="wrap">${add([where, c.full ? 'أضف موضوعًا هنا' : 'أضف مقالًا هنا'], ...(c.full ? [[c.t, 'أضفه للشعب الثلاث']] : wide ? [[`${ALL3} / ${wide.t}`, 'أضفه في الشعب الثلاث']] : []))}
 ${SHELVES.map(([t, k]) => [t, D.filter(d => k.includes(d.k))]).filter(x => x[1].length).map(([t, x], i, a) => `${a.length > 1 ? `<h3 class="kind">${t}</h3>` : ''}${shelf(up, x, '', [c.id, u.slug])}`).join('')}
@@ -339,7 +345,7 @@ ${g.map((x, i) => `<section class="group${i % 2 ? '' : ' sheet'}" id="${x.id}"><
 
 // صفحة الملف: غلافه ووصفه وفهرسه، ومنها يُفتح القارئ
 function docPage(d) {
-  const reads = d.parts.map(p => ({ s: p.s, b: p.b, n: p.n, t: d.parts.length > 1 ? `${d.t.split(': ')[0]}، ${p.l}` : d.t, toc: p.toc })), one = d.parts.length === 1, w = d.in.map(unitOf).find(Boolean);
+  const reads = d.parts.map(p => ({ s: p.s, b: p.b, n: p.n, ...(p.r ? { r: p.r } : {}), t: d.parts.length > 1 ? `${d.t.split(': ')[0]}، ${p.l}` : d.t, toc: p.toc })), one = d.parts.length === 1, w = d.in.map(unitOf).find(Boolean);
   const near = docs.filter(q => q !== d && q.in.some(a => d.in.some(b => a.u && a.c === b.c && a.u === b.u))).sort((a, b) => order(a) - order(b) || (a.t.split(': ')[0] === d.t.split(': ')[0] ? -1 : 1)).slice(0, 8);
   const top = p => p.toc.filter(x => x[0] <= (d.k === 'g' ? 1 : 0) && x[1] !== 'الغلاف'), item = (i, [v, t, n, sub]) => `<li${d.k === 'g' && !v ? ' class="part"' : ''}><button data-read="${i}" data-page="${n}"><span><b>${esc(t)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span><i>${n}</i></button></li>`;
   const toc = d.parts.map((p, i) => [p, i, top(p)]).filter(x => x[2].length > 1);
@@ -347,7 +353,7 @@ function docPage(d) {
   return layout({
     title: `${d.t}، ${level(d)}`, desc: d.k === 'q' ? `${d.t}. ${d.d}` : d.d, p: d.h, here: y2(d) ? '2as/' : d.k === 'k' ? 'kutub/' : d.k === 'g' ? 'adilla/' : 'bac/', image: d.cover, cls: 'file', reads,
     extra: `\n<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>`,
-    body: up => `${head(up, w.gem, esc(d.t), streams(d), d.k === 'g' ? `<a href="${up}adilla/">الأدلة الذهبية</a>` : y2(d) && y3(d) ? `<a href="${up}2as/">السنة الثانية</a> <a href="${up}bac/">والسنة الثالثة</a>` : `<a href="${up}${y2(d) ? '2as' : 'bac'}/">${level(d)}</a>`)}
+    body: up => `${head(up, w ? w.gem : byId[d.in[0].c].gem, esc(d.t), streams(d), d.k === 'g' ? `<a href="${up}adilla/">الأدلة الذهبية</a>` : y2(d) && y3(d) ? `<a href="${up}2as/">السنة الثانية</a> <a href="${up}bac/">والسنة الثالثة</a>` : `<a href="${up}${y2(d) ? '2as' : 'bac'}/">${level(d)}</a>`)}
 <section><div class="wrap opened">
 <${one ? 'button data-read="0" aria-label="اقرأ الملف"' : 'div'} class="cov">${bk(up, d.cover, false)}</${one ? 'button' : 'div'}>
 <div class="inf"><p>${esc(d.d)}</p>${d.b.length ? `<ul class="ticks">${d.b.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
@@ -374,21 +380,56 @@ ${more.length ? `<section class="sheet"><div class="wrap"><h2>اقرأ أيضً�
   });
 }
 
+// صفحة الأستاذ: خانة الرفع (rafa.js) أوّلًا، ثم كتابة المقالات
+const KINDS_UP = [['s', 'ملخّص الدرس'], ['t', 'تمارين'], ['h', 'تمارين محلولة'], ['b', 'تمارين بكالوريات جزائرية'], ['f', 'تمارين بكالوريات أجنبية'], ['m', 'تمارين مقترحة'], ['x', 'فرض أو اختبار أو موضوع كامل'], ['g', 'دليل ذهبي'], ['k', 'كتاب']];
+const CSP = "default-src 'none'; script-src 'self' 'inline-speculation-rules'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' data:; connect-src 'self' https://api.github.com; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'self'";
+const TOKEN = `https://github.com/settings/personal-access-tokens/new?name=${encodeURIComponent('Manara upload')}&description=${encodeURIComponent('رفع الملفات إلى موقع منارة الرياضيات')}&expires_in=366&contents=write`;
 function panel(posts) {
   const pick = (up, g, t, l, all) => `<details><summary>${still(up, g, 58)}<span>${t}</span></summary><ul class="chips">${all ? `<li><a href="${esc(NEW(t))}">${still(up, 'bac', 44)}<span>${all}</span></a></li>` : ''}${l.map(u => `<li><a href="${esc(NEW(`${t} / ${u.t}`))}">${still(up, u.gem, 44)}<span>${u.s}</span></a></li>`).join('')}</ul></details>`;
+  const opt = (type, name, v, t) => `<label class="opt"><input type="${type}" name="${name}" value="${v}"><span>${t}</span></label>`, kb = t => `<span class="key" dir="ltr">${t}</span>`;
+  const tree = { repo: REPO, kinds: Object.fromEntries(KINDS_UP), places: PLACES.map(p => ({ id: p.id, gem: p.gem, t: p.t, full: !!p.full, units: p.units.map(u => [u.gem, u.s]) })) };
   return layout({
-    title: 'النشر في الموقع', desc: 'صفحة الأستاذ لنشر المقالات.', p: 'nashr/', here: 'nashr/', index: false, cls: 'panel',
-    body: up => `${head(up, 'write', 'انشر في موقعك', 'من هنا تنشر مقالاتك. احفظ هذه الصفحة في المفضّلة.')}
-<section><div class="wrap narrow"><h2>أين تنشر؟</h2>
-<p class="lead">اضغط القسم، ثم اضغط الوحدة، فتُفتح لك استمارة المقال جاهزة.</p>
+    title: 'ارفع ملفًّا إلى موقعك', desc: 'صفحة الأستاذ.', p: 'nashr/', here: 'nashr/', index: false, cls: 'panel', js: 'rafa.js', extra: `\n<meta http-equiv="Content-Security-Policy" content="${CSP}"><meta name="referrer" content="no-referrer"><link rel="stylesheet" href="../rafa.css?${VER}">`,
+    body: up => `${head(up, 'write', 'ارفع ملفًّا', 'صفحة خاصّة بك، ولا يظهر زرّها لزوّار الموقع.')}
+<div id="rafa" data-state="wait">
+<section class="st-key"><div class="wrap narrow"><h2>فعّل الخانة في هذا الجهاز</h2>
+<p class="lead">مرّة واحدة في الهاتف، ومرّة واحدة في الحاسوب. ثم ترفع ما تشاء.</p>
+<ol class="steps one"><li><h3>افتح صفحة المفتاح</h3><p>اضغط الزرّ، وادخل بحسابك في GitHub إن طلب منك.</p><p><a class="btn" href="${esc(TOKEN)}" target="_blank" rel="noopener noreferrer">افتح صفحة المفتاح</a></p></li>
+<li><h3>اختر موقعك وحده</h3><p>انزل إلى ${kb('Repository access')} واختر ${kb('Only select repositories')}، ثم اضغط ${kb('Select repositories')} واختر ${kb('manara')}</p></li>
+<li><h3>أنشئ المفتاح وانسخه</h3><p>انزل إلى آخر الصفحة واضغط ${kb('Generate token')}، ثم أكّد. سيظهر سطر يبدأ بـ ${kb('github_pat_')}: انسخه كاملًا، فهو لا يظهر إلا مرّة واحدة.</p></li>
+<li><h3>ألصقه هنا</h3><form id="kf" autocomplete="off"><input id="kv" type="password" dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="المفتاح" placeholder="github_pat_…"><button class="btn">فعّل الخانة</button></form><p class="say" id="ks" role="status"></p></li></ol>
+<p class="box">المفتاح مثل مفتاح بيتك: يُحفظ في هذا الجهاز وحده. <b>لا تصوّره ولا ترسله لأحد.</b></p></div></section>
+
+<section class="st-form"><div class="wrap narrow"><h2 id="ft">ارفع ملفًّا</h2>
+<p class="box" id="wide" hidden>الخانة تعمل، لكنّ هذا المفتاح يفتح كل مستودعاتك في GitHub. الأفضل أن تحذفه من <a href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noopener noreferrer">مفاتيحك</a>، ثم تنشئ غيره وتختار manara وحده.</p>
+<form id="uf" novalidate>
+<label class="drop" id="drop"><input type="file" id="file" accept=".pdf,application/pdf,image/*" multiple><span class="ph">${svg.plus}<b>اختر الملف</b><small>ملف PDF، أو صورة أو عدّة صور</small><small class="pc">أو اسحبه إلى هنا</small></span><span class="got" hidden><img alt="" width="96" height="136"><span><b id="fn" dir="auto"></b><small id="fi"></small><em>غيّر الملف</em></span></span></label>
+<fieldset><legend>ما هذا الملف؟</legend><div class="opts">${KINDS_UP.map(([v, t]) => opt('radio', 'k', v, t)).join('')}</div></fieldset>
+<fieldset id="who"><legend>لمن؟ <small>اختر واحدًا أو أكثر</small></legend><div class="opts">${[['2as', 'السنة الثانية'], ...BACS.slice(0, 3).map(b => [b.id, b.t])].map(([v, t]) => opt('checkbox', 'y', v, t)).join('')}</div></fieldset>
+<label class="fld">الوحدة<select id="unit"></select><small id="un"></small></label>
+<label class="fld">العنوان<input id="title" type="text" maxlength="110" autocomplete="off"><small>مثال: النهايات: 40 تمرينًا محلولًا</small></label>
+<label class="fld">وصف قصير <small>إن شئت</small><textarea id="desc" rows="3" maxlength="400"></textarea></label>
+<p class="say" id="us" role="status"></p>
+<div class="go"><button class="btn big wide" id="send">ارفع إلى موقعي</button><button type="button" class="btn ghost" id="undo" hidden>ألغِ التعديل</button></div>
+<p class="meta">يظهر الملف في موقعك للقراءة فقط، دون تحميل.</p></form></div></section>
+
+<section class="st-work"><div class="wrap narrow"><div class="load"><span class="spin"><img src="${up}emblem.webp" width="120" height="120" alt=""></span><h2 id="wt"></h2><div class="track"><i id="wb"></i></div><p id="ws" role="status"></p><p class="meta" id="wm"></p><div class="go" id="wa" hidden><button class="btn" id="again">أعد المحاولة</button><button class="btn ghost" id="back">عد إلى الاستمارة</button></div></div></div></section>
+
+<section class="st-done"><div class="wrap narrow"><div class="load"><img src="${up}g/solved.webp" width="150" height="150" alt=""><h2 id="dt"></h2><p id="ds"></p><div class="go"><a class="btn" id="see" href="${up}">افتح الملف</a><button class="btn ghost" id="more">ارفع ملفًّا آخر</button></div></div></div></section>
+
+<section class="st-list sheet"><div class="wrap narrow"><h2>ملفاتك المرفوعة من هنا</h2><p class="lead" id="ln"></p><ul class="mine up" id="list"></ul></div></section>
+</div>
+<section class="writes"><div class="wrap narrow"><details><summary>${still(up, 'write', 58)}<span>أو اكتب مقالًا</span></summary>
+<p>اضغط القسم، ثم اضغط الوحدة، فتُفتح لك استمارة المقال جاهزة في GitHub.</p>
 <div class="tree">${pick(up, 'bac', ALL3, ALL3_UNITS)}${PLACES.map(p => pick(up, p.gem, p.t, p.units, p.full && 'للشعب الثلاث معًا')).join('')}
-${SECTIONS.filter(s => !s.units && !s.places).map(s => `<a href="${esc(NEW(s.t))}">${still(up, s.gem, 58)}<span>${s.t}</span></a>`).join('')}</div></div></section>
-<section class="sheet"><div class="wrap narrow"><h2>في الاستمارة</h2>
+${SECTIONS.filter(s => !s.units && !s.places).map(s => `<a href="${esc(NEW(s.t))}">${still(up, s.gem, 58)}<span>${s.t}</span></a>`).join('')}</div>
 <ol class="steps one"><li><h3>العنوان</h3><p>اكتبه في الخانة الأولى. خانة «المكان» مملوءة وحدها، فلا تغيّرها.</p></li>
-<li><h3>النص والملفات</h3><p>اكتب النص إن شئت، ثم ارفع الصور أو ملفات PDF في خانتها، وانتظر حتى يكتمل الرفع. تُعرض ملفات PDF للقراءة في الموقع دون زر تحميل.</p></li>
+<li><h3>النص والصور</h3><p>اكتب النص، وارفع الصور إن شئت. أمّا ملفات PDF فارفعها من الخانة التي في أعلى هذه الصفحة.</p></li>
 <li><h3>انشر</h3><p>اضغط الزر الأخضر في الأسفل. يظهر المقال في وحدته بعد دقيقتين.</p></li></ol>
-<p>لكتابة معادلة ضعها بين علامتي دولار: <code dir="ltr">$f(x)=e^{x}-1$</code></p></div></section>
-<section><div class="wrap narrow"><h2>مقالاتك</h2>${posts.length ? `<p class="lead">للتعديل: افتح المقال، ثم النقاط الثلاث أعلى النص، ثم <span class="key" dir="ltr">Edit</span>. وللحذف: انزل إلى آخر الصفحة واضغط <span class="key" dir="ltr">Close issue</span></p><ul class="mine">${posts.map(p => `<li><span><b>${esc(p.t)}</b><span class="mt">${label(p)}</span></span><a class="btn ghost" href="https://github.com/${REPO}/issues/${p.n}">عدّل أو احذف</a></li>`).join('')}</ul>` : '<p class="lead">لم تنشر شيئًا بعد. مقالك الأول يظهر هنا.</p>'}</div></section>`,
+<p>لكتابة معادلة ضعها بين علامتي دولار: <code dir="ltr">$f(x)=e^{x}-1$</code></p>
+${posts.length ? `<h3 class="kind">مقالاتك</h3><p class="lead">للتعديل: افتح المقال، ثم النقاط الثلاث أعلى النص، ثم ${kb('Edit')}. وللحذف: انزل إلى آخر الصفحة واضغط ${kb('Close issue')}</p><ul class="mine">${posts.map(p => `<li><span><b>${esc(p.t)}</b><span class="mt">${label(p)}</span></span><a class="btn ghost" href="https://github.com/${REPO}/issues/${p.n}">عدّل أو احذف</a></li>`).join('')}</ul>` : ''}</details></div></section>
+<section class="st-off" hidden><div class="wrap narrow"><button class="btn ghost" id="off">أوقف الخانة في هذا الجهاز</button><p class="meta">استعمله إن كان الجهاز لغيرك. ولإلغاء المفتاح نهائيًّا: <a href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noopener noreferrer">مفاتيحك في GitHub</a></p></div></section>
+<script type="application/json" id="tree">${JSON.stringify(tree).replace(/</g, '\\u003c')}</script>`,
   });
 }
 
@@ -427,7 +468,7 @@ for (const d of docs) { write(`${d.h}index.html`, docPage(d)); pages.push(d.h); 
 write('nashr/index.html', panel(posts));
 write('privacy.html', layout({ title: `سياسة الخصوصية: ${NAME}`, desc: 'تطبيق «منارة الرياضيات» وموقعه لا يجمعان أي بيانات شخصية.', p: 'privacy.html', cls: 'post doc', body: () => `<div class="wrap prose">${fs.readFileSync(new URL('privacy.html', import.meta.url), 'utf8')}</div>` }).replaceAll('="../', '="./'));
 write('404.html', layout({ title: 'الصفحة غير موجودة', desc: 'هذه الصفحة غير موجودة.', index: false, cls: 'lost', body: () => `<section class="empty"><h1>لا توجد صفحة هنا</h1><p>قد يكون الرابط ناقصًا، أو حُذف المقال.</p><a class="btn" href="${new URL(SITE).pathname}">عد إلى الصفحة الرئيسية</a></section>` }).replace(/(href|src|data-up)="\.\//g, `$1="${new URL(SITE).pathname}`));
-write('posts.json', JSON.stringify([...docs.map(d => ({ h: d.h, t: d.t, s: `${level(d)}، ${streams(d)}`, x: `${d.b.join(' ')} ${d.d}`, c: d.cover, g: 0 })), ...posts.map(p => ({ h: `a/${p.n}/`, t: p.t, s: label(p), x: p.full, c: p.cover || `g/${icon(p)}.webp`, g: p.cover ? 0 : 1 })), ...PLACES.flatMap(c => c.units.map(u => ({ h: `${c.id}/${u.slug}/`, t: u.t, s: c.t, x: u.s, c: `g/${u.gem}.webp`, g: 1 }))), ...[...SECTIONS, ...BACS].map(s => ({ h: `${s.id}/`, t: s.t, s: 'قسم', x: s.d, c: `g/${s.gem}.webp`, g: 1 }))]));
+write('posts.json', JSON.stringify([...docs.map(d => ({ h: d.h, t: d.t, s: `${level(d)}، ${streams(d)}`, x: `${d.b.join(' ')} ${d.d}`, c: d.cover, g: 0, ...(d.e ? { e: d.e } : {}) })), ...posts.map(p => ({ h: `a/${p.n}/`, t: p.t, s: label(p), x: p.full, c: p.cover || `g/${icon(p)}.webp`, g: p.cover ? 0 : 1 })), ...PLACES.flatMap(c => c.units.map(u => ({ h: `${c.id}/${u.slug}/`, t: u.t, s: c.t, x: u.s, c: `g/${u.gem}.webp`, g: 1 }))), ...[...SECTIONS, ...BACS].map(s => ({ h: `${s.id}/`, t: s.t, s: 'قسم', x: s.d, c: `g/${s.gem}.webp`, g: 1 }))]));
 write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${[...pages, 'privacy.html'].map(u => `<url><loc>${SITE}${u}</loc></url>`).join('')}${posts.map(p => `<url><loc>${SITE}a/${p.n}/</loc><lastmod>${p.up.slice(0, 10)}</lastmod></url>`).join('')}</urlset>\n`);
 write('rss.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0"><channel><title>${NAME}</title><link>${SITE}</link><description>جديد موقع منارة الرياضيات</description><language>ar</language>${posts.slice(0, 30).map(p => `<item><title>${esc(p.t)}</title><link>${SITE}a/${p.n}/</link><guid>${SITE}a/${p.n}/</guid><pubDate>${new Date(p.at).toUTCString()}</pubDate><description>${esc(p.x)}</description></item>`).join('')}</channel></rss>\n`);
 console.log(`بُني الموقع: ${docs.length} ملفًا و${posts.length} مقالات`);

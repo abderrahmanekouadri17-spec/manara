@@ -4,8 +4,8 @@
   const up = document.body.dataset.up, docs = JSON.parse(src.textContent), S = String.fromCharCode(1605, 1606, 1575, 1585, 1577, 124, 8750, 124, 1586);
   const V = document.currentScript.src.split('?')[1] || '', clamp = (v, a, b) => Math.min(b, Math.max(a, v)), mem = (k, v) => { try { if (v === undefined) return localStorage[k]; localStorage[k] = v; } catch {} };
   const I = { x: 'M6 6l12 12M18 6 6 18', list: 'M4 6h.01M4 12h.01M4 18h.01M9 6h11M9 12h11M9 18h11', plus: 'M12 5v14M5 12h14', minus: 'M5 12h14' }, ic = k => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${I[k]}"/></svg>`;
-  const RATIO = 841.89 / 595.28, GAP = 16, PAD = 14, ZMAX = 4;
-  let ui, sc, pg, pdf, on = -1, z = 1, base = 0, cur = 1, busy = false, raf = 0, wait = 0, pushed = false, lastTop = 0, moved = 0, job = 0; const live = new Map();
+  const A4 = 841.89 / 595.28, GAP = 16, PAD = 14, ZMAX = 4;
+  let ui, sc, pg, pdf, on = -1, z = 1, base = 0, cur = 1, busy = false, raf = 0, wait = 0, RATIO = A4, pushed = false, lastTop = 0, moved = 0, job = 0; const live = new Map();
   const ph = () => base * z * RATIO, step = () => ph() + GAP;
 
   function build() {
@@ -61,7 +61,7 @@
   }
   async function load(i, page) {
     const me = ++job, d = docs[i], box = $('.load', ui), p = $('p', box), again = $('.btn', box);
-    drop(() => true); if (pdf) { pdf.destroy(); pdf = null; } on = i; cur = page; z = 1; pg.replaceChildren();
+    drop(() => true); if (pdf) { pdf.destroy(); pdf = null; } on = i; cur = page; z = 1; RATIO = d.r || A4; pg.replaceChildren();
     $('h2', ui).textContent = d.t; pill(page); box.hidden = false; box.classList.remove('bad'); again.hidden = true; p.textContent = 'نفتح لك الملف…'; $('footer', ui).inert = true;
     const r = $('input', ui); r.max = d.n; r.value = page;
     $('aside ol', ui).innerHTML = d.toc.map(([l, t, n, s]) => `<li class="l${l}"><button data-go="${n}"><span><b></b>${s ? '<small></small>' : ''}</span><i>${n}</i></button></li>`).join('');

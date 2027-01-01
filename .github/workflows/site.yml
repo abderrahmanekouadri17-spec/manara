@@ -1,7 +1,7 @@
 name: تحديث الموقع
 run-name: ${{ github.event.issue.title && format('المقال {0}', github.event.issue.title) || 'تحديث الموقع' }}
 
-# حين يكتب الأستاذ مقالًا أو يعدّله أو يغلقه، تُبنى صفحات الموقع من جديد. مقالات غيره لا تُنشر.
+# حين يرفع الأستاذ ملفًّا من خانته (rafa.json)، أو يكتب مقالًا أو يعدّله أو يغلقه، تُبنى صفحات الموقع من جديد. مقالات غيره لا تُنشر.
 on:
   issues:
     types: [opened, edited, closed, reopened, deleted]
@@ -31,6 +31,8 @@ jobs:
       N: ${{ github.event.issue.number }}
     steps:
       - uses: actions/checkout@v6
+        with:
+          ref: main          # آخر نسخة، ولو رُفعت ملفات متتابعة أثناء الانتظار
 
       - uses: actions/setup-node@v6
         with:
@@ -43,21 +45,24 @@ jobs:
           npm ci --prefix _builder --no-audit --no-fund
           command -v pdftoppm > /dev/null || { sudo apt-get update -qq; sudo apt-get install -y -qq poppler-utils; }
 
-      - name: بناء الصفحات
+      # ما يدفعه البناء الآليّ لا يشغّل Pages وحده، فنطلب منها النشر صراحة. وإن وصل ملف جديد أثناء البناء أُعيد البناء فوقه
+      - name: بناء الصفحات ونشرها
         env:
           NOTES: ${{ runner.temp }}/notes
         run: |
           gh api --paginate "repos/$GH_REPO/issues?state=open&creator=$GITHUB_REPOSITORY_OWNER&per_page=100" | jq -s 'add // []' > "$RUNNER_TEMP/issues.json"
-          node _builder/build.mjs "$RUNNER_TEMP/issues.json" .
-
-      # ما يدفعه البناء الآليّ لا يشغّل Pages وحده، فنطلب منها النشر صراحة
-      - name: النشر
-        run: |
-          git add -A
-          if git diff --cached --quiet; then echo "لا جديد"; exit 0; fi
-          git -c user.name=Manara -c user.email=noreply@users.noreply.github.com commit -q -m "تحديث الموقع"
-          git push -q origin HEAD:main || { git pull -q --rebase origin main && git push -q origin HEAD:main; }
-          gh api -X POST "repos/$GH_REPO/pages/builds" --jq .status
+          for i in 1 2 3 4 5; do
+            node _builder/build.mjs "$RUNNER_TEMP/issues.json" .
+            git add -A
+            if git diff --cached --quiet; then echo "لا جديد"; exit 0; fi
+            git -c user.name=Manara -c user.email=noreply@users.noreply.github.com commit -q -m "تحديث الموقع"
+            if git push -q origin HEAD:main; then
+              for t in 1 2 3 4; do gh api -X POST "repos/$GH_REPO/pages/builds" --jq .status && exit 0; sleep 60; done
+              echo "::error::رفضت Pages النشر الآن"; exit 1
+            fi
+            git fetch -q origin main && git reset -q --hard origin/main
+          done
+          echo "::error::تعذّر دفع الصفحات بعد خمس محاولات"; exit 1
 
       - name: رسالة للأستاذ تحت مقاله
         if: github.event.action == 'opened'

@@ -3,8 +3,8 @@
   addEventListener('beforeinstallprompt', e => e.preventDefault());
   const $ = (s, r = document) => r.querySelector(s), all = (s, r = document) => [...r.querySelectorAll(s)];
   const up = document.body.dataset.up, ua = navigator.userAgent;
-  // هاتف الأستاذ: من فتح صفحة النشر مرّة تظهر له أزرار الإضافة في كل قسم ووحدة. المقالات لا يُنشر منها إلا ما كتبه بحسابه
-  try { if (document.body.classList.contains('panel')) localStorage.ustadh = 1; if (localStorage.ustadh) document.documentElement.classList.add('ustadh'); } catch {}
+  // جهاز الأستاذ: أزرار الرفع والإضافة لا تظهر إلا في جهاز فُعّلت فيه خانته (rafa.js)
+  try { if (localStorage['manara.key']) document.documentElement.classList.add('ustadh'); } catch {}
   // الأيقونة المضغوطة هي التي تنتقل إلى الصفحة التالية
   document.addEventListener('click', e => { const a = e.target.closest('a[href]'), g = a && a.querySelector('.gem'); if (!g || e.defaultPrevented) return; all('.gem').forEach(x => { x.style.viewTransitionName = x === g ? 'gem' : 'none'; }); });
   addEventListener('pageshow', e => { if (e.persisted) all('.gem').forEach(x => { x.style.viewTransitionName = ''; }); });
