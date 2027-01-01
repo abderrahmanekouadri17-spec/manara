@@ -6,11 +6,11 @@
   const $ = s => document.querySelector(s), all = s => [...document.querySelectorAll(s)], up = document.body.dataset.up;
   const C = JSON.parse($('#tree').textContent), API = `https://api.github.com/repos/${C.repo}/`, S = String.fromCharCode(1605, 1606, 1575, 1585, 1577, 124, 8750, 124, 1586);
   const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k) || ''; v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} return ''; };
-  const nap = ms => new Promise(r => setTimeout(r, ms)), at = id => C.places.find(p => p.id === id), YEARS = ['2as', 'bac/3se', 'bac/3m', 'bac/3tm'], KEY = 'manara.key', MAX = 30e6;
+  const nap = ms => new Promise(r => setTimeout(r, ms)), at = id => C.places.find(p => p.id === id), YEARS = ['2as', 'bac/3se', 'bac/3m', 'bac/3tm'], KEY = 'manara.key', DOOR = 'nashr/bab.json', MAX = 30e6;
   const pages = n => n === 1 ? 'صفحة واحدة' : n === 2 ? 'صفحتان' : n <= 10 ? `${n} صفحات` : `${n} صفحة`, size = b => b > 1e6 ? `${(b / 1e6).toFixed(1).replace('.0', '')} ميغابايت` : `${Math.max(1, Math.round(b / 1e3))} كيلوبايت`;
-  let key = store(KEY), file = null, edit = null, list = [], auto = true, job = null;
-  const show = s => { root.dataset.state = s; const on = s !== 'key' && s !== 'wait'; $('.st-off').hidden = !on; document.documentElement.classList.toggle('ustadh', on || !!store(KEY)); };
-  const say = (e, t, bad) => { e.textContent = t; e.classList.toggle('bad', !!bad); };
+  let key = store(KEY), file = null, edit = null, list = [], auto = true, job = null, door;
+  const show = s => { root.dataset.state = s; const on = !['wait', 'login', 'key'].includes(s); $('.st-off').hidden = !on; document.documentElement.classList.toggle('ustadh', on || !!store(KEY)); };
+  const say = (e, t, bad) => { e.textContent = t; e.classList.toggle('bad', !!bad); }, no = t => Object.assign(new Error(t), { say: t });
 
   /* ---------- GitHub ---------- */
   class Bad extends Error { constructor(code, text = '') { super(`${code} ${text}`.slice(0, 300)); this.code = code; } }
@@ -44,24 +44,64 @@
   for (const a of all('a[href*="personal-access-tokens/new"]')) { const u = new URL(a.href); u.searchParams.set('name', `Manara ${matchMedia('(pointer:coarse)').matches ? 'phone' : 'computer'} ${new Date().toISOString().slice(2, 10)} ${Math.floor(Math.random() * 900 + 100)}`); a.href = u.href; }
   async function enter(k) {
     key = k; await api('git/blobs', { method: 'POST', body: { content: 'منارة', encoding: 'utf-8' } });     // هل يسمح بالكتابة؟
+    const me = await api('https://api.github.com/user').catch(() => null); if (me && me.login.toLowerCase() !== C.repo.split('/')[0].toLowerCase()) throw no('هذا المفتاح من حساب آخر. ادخل إلى GitHub بحسابك أنت، ثم أنشئه من جديد.');
     store(KEY, k);
   }
-  // داخل فيسبوك ونحوه ذاكرة منفصلة عن Chrome، فلا ينفع التفعيل هناك
+  // المتصفّح الذي داخل فيسبوك ونحوه قد لا يفتح نافذة اختيار الملفات
   $('#outer').hidden = !/FBAN|FBAV|FB_IAB|Instagram|Messenger|TikTok|musical_ly|Snapchat|; wv\)/.test(navigator.userAgent);
   $('#kf').addEventListener('submit', async e => {
     e.preventDefault(); const v = $('#kv').value.trim(), b = $('#kf button'), s = $('#ks');
     if (!/^(github_pat_|ghp_)\w{20,}$/.test(v)) return say(s, v ? 'هذا ليس المفتاح كاملًا. المفتاح سطر طويل يبدأ بـ github_pat_' : 'ألصق المفتاح أوّلًا.', true);
     b.disabled = true; say(s, 'نتحقّق من المفتاح…');
-    try { await enter(v); $('#kv').value = ''; say(s, ''); await begin(); scrollTo({ top: 0 }); wide(); } catch (x) { key = ''; say(s, why(x), true); } finally { b.disabled = false; }
+    try { await enter(v); $('#kv').value = ''; say(s, ''); await begin('mail'); scrollTo({ top: 0 }); wide(); } catch (x) { key = ''; say(s, why(x), true); } finally { b.disabled = false; }
   });
   // مفتاح يفتح المستودعات الخاصة أيضًا أوسع من اللازم
   async function wide() { try { $('#wide').hidden = !(await api('https://api.github.com/user/repos?visibility=private&per_page=1')).length; } catch {} }
-  $('#off').addEventListener('click', () => { if (!confirm('تُحذف الخانة ومفتاحها من هذا الجهاز. ملفاتك في الموقع لا تتغيّر. هل تريد ذلك؟')) return; store(KEY, null); key = ''; show('key'); scrollTo({ top: 0 }); });
+  $('#off').addEventListener('click', () => { if (!confirm(door ? 'تخرج من هذا الجهاز، وتعود متى شئت بإيمايلك وكلمة السرّ. هل تخرج؟' : 'تُحذف الخانة ومفتاحها من هذا الجهاز. ملفاتك في الموقع لا تتغيّر. هل تريد ذلك؟')) return; store(KEY, null); key = ''; gate(); scrollTo({ top: 0 }); });
+
+  /* ---------- الدخول من أيّ جهاز: إيمايل الأستاذ وكلمة سرّه ---------- */
+  // المفتاح محفوظ في nashr/bab.json داخل قفل لا يفتحه إلا الإيمايل وكلمة السرّ معًا، ولا يُكتب أيٌّ منهما هناك
+  const E8 = new TextEncoder(), rnd = n => crypto.getRandomValues(new Uint8Array(n)), to64 = b => btoa(String.fromCharCode(...b)), of64 = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
+  const mail = t => { let [a, d = ''] = t.normalize('NFKC').trim().toLowerCase().split('@'); if (/^g(oogle)?mail\.com$/.test(d)) { a = a.split('+')[0].replace(/\./g, ''); d = 'gmail.com'; } return `${a}@${d}`; };
+  // الحركات والهمزات والمسافات الزائدة لا تُحسب، حتى لا تُرفض كلمة صحيحة كُتبت بلوحة مفاتيح أخرى
+  const word = t => t.normalize('NFKC').replace(/[\u064b-\u065f\u0670\u0640\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeffء]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ؤ/g, 'و').replace(/[ئى]/g, 'ي').replace(/ة/g, 'ه').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\s+/g, ' ').trim();
+  const lock = async (m, p, salt, n) => crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: n }, await crypto.subtle.importKey('raw', E8.encode(`${mail(m)}\n${word(p)}`), 'PBKDF2', false, ['deriveKey']), { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  async function shut(m, p) { const s = rnd(16), i = rnd(12), n = 1e6, c = await crypto.subtle.encrypt({ name: 'AES-GCM', iv: i }, await lock(m, p, s, n), E8.encode(key)); return { v: 1, n, s: to64(s), i: to64(i), c: to64(new Uint8Array(c)) }; }
+  const unlock = async (d, m, p) => new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: of64(d.i) }, await lock(m, p, of64(d.s), d.n), of64(d.c)));
+  async function getDoor() {
+    try { const r = await fetch(`${API}contents/${DOOR}?ref=main`, { cache: 'no-store', headers: { Accept: 'application/vnd.github.raw+json' } }); if (r.ok) return await r.json(); if (r.status === 404) return null; } catch {}
+    let r; try { r = await fetch(`${up}${DOOR}?${Date.now()}`, { cache: 'no-store' }); } catch { throw new Bad('net'); } return r.ok ? r.json() : null;
+  }
+  const gate = () => { $('#havep').hidden = !door; show(door === null ? 'key' : 'login'); };
+  function weak(p, m) {
+    const w = word(p).toLowerCase(); if (w.length < 12) return 'كلمة السرّ قصيرة. اكتب 12 حرفًا على الأقل.'; if (/^[\d\s./-]+$/.test(w)) return 'لا تكتفِ بالأرقام. أضف كلمات.';
+    let r = w; for (const t of [...mail(m).split('@')[0].split(/\d+/), ...m.toLowerCase().split(/[^a-z]+/), 'قوادري', 'احمد', 'عبد الرحمان', 'عبد الرحمن', 'عبد', 'مناره', 'رياضيات', 'استاذ', 'manara', 'math', 'password', 'azerty', 'qwerty']) if (t.length > 2) r = r.split(t).join('');
+    r = r.replace(/(19|20)\d\d|0?12345\d*|(.)\2{2,}/g, '').replace(/\s/g, ''); return r.length < 8 || new Set(r).size < 6 ? 'هذه الكلمة سهلة التخمين. ابتعد عن اسمك وإيمايلك، أو اضغط «اقترح لي».' : '';
+  }
+  for (const b of all('[data-see]')) b.addEventListener('change', () => { $(`#${b.dataset.see}`).type = b.checked ? 'text' : 'password'; });
+  const hide = i => { $(`#${i}`).type = 'password'; $(`[data-see=${i}]`).checked = false; };
+  $('#first').addEventListener('click', () => { show('key'); scrollTo({ top: 0 }); }); $('#have').addEventListener('click', () => { show('login'); scrollTo({ top: 0 }); });
+  $('#later').addEventListener('click', () => { try { sessionStorage.later = 1; } catch {} show('form'); scrollTo({ top: 0 }); }); $('#chg').addEventListener('click', () => { say($('#ms'), ''); show('mail'); scrollTo({ top: 0 }); });
+  $('#lf').addEventListener('submit', async e => {
+    e.preventDefault(); const m = $('#lm').value, p = $('#lp').value, s = $('#ls'), b = $('#lf .btn'); if (!/^\S+@\S+\.\S+$/.test(m.trim())) return say(s, 'اكتب إيمايلك كاملًا.', true); if (!word(p)) return say(s, 'اكتب كلمة السرّ.', true);
+    hide('lp'); b.disabled = true; say(s, 'نتحقّق…');
+    try {
+      door = await getDoor(); if (!door) return gate(); key = await unlock(door, m, p).catch(() => { throw no('الإيمايل أو كلمة السرّ غير صحيحة.'); });
+      await begin(); store(KEY, key); $('#lf').reset(); say(s, ''); scrollTo({ top: 0 });
+    } catch (x) { key = ''; if (x.code === 401) { show('key'); say($('#ks'), why(x), true); } else say(s, why(x), true); } finally { b.disabled = false; }
+  });
+  const WORDS = 'قمر نجم شمس بحر نهر جبل وادي سهل غيم مطر ثلج ريح برق رعد فجر صبح عصر ليل نهار ربيع صيف خريف ورد ياسمين نرجس زيتون نخيل تمر تين عنب رمان تفاح موز برتقال ليمون مشمش خوخ لوز جوز قمح شعير ذرة عدس حمص رز خبز ملح سكر عسل لبن جبن زبدة شاي قهوة كوب صحن ملعقة قدر باب نافذة جدار سقف بيت قصر برج جسر طريق درب ساحة حديقة بستان حقل نبع شلال خليج موج سفينة قارب شراع مجداف مرساة قطار سيارة دراجة حافلة جناح ريشة حمامة عصفور نسر صقر بلبل هدهد لقلق نحلة فراشة غزال حصان جمل خروف ثعلب نمر فيل زرافة سلحفاة سمكة دلفين حوت مرجان صدف رمل صخر حجر رخام طين خشب حديد نحاس فضة ذهب زمرد ياقوت عقيق كتاب قلم دفتر ورق حبر مسطرة لوح طباشير مكتب كرسي مصباح شمعة فانوس قفل صندوق حقيبة ساعة نظارة عمامة برنوس قميص معطف جورب خاتم سوار قلادة منديل وشاح خيط قماش حرير قطن صوف سجاد وسادة بساط خيمة رماد جمر ظل لون ازرق اخضر اصفر بني رمادي مربع مثلث مكعب كرة هرم زاوية محور نقطة سطر عمود رقم جدول سهم قوس بوصلة خريطة علم راية طبل ناي عود لحن نشيد قصة شعر حكاية رسالة طابع بريد سوق دكان ميزان كيس سلة جرة فخار منجل محراث بذور سنبلة غصن جذع جذر ورقة زهرة ثمرة ظرف زجاج مرمر بخور مسك عنبر زعفران نعناع زعتر كمون فلفل بصل ثوم جزر خيار بطيخ شمام كرز توت فراولة مانجو هلال كوكب شهاب مجرة مدار افق سحاب ضباب ندى صقيع نسيم عاصفة واحة كثيب غابة سنديان صنوبر سرو ارز قصب خيزران قرنفل زنبق اقحوان بنفسج ريحان حبق لبلاب صبار مسبح ملعب شبكة صفارة مضمار سباق قفاز خوذة درع سيف رمح حصن قلعة بوابة مفرش مطرقة مسمار منشار فرشاة سلم حبل دلو مظلة مروحة مدفع ستار مسرح لوحة تمثال متحف مكتبة رواق قبة محراب نقش زخرفة خزف مزهرية صينية فنجان غلاية مطحنة غربال رغيف كعك حلوى مربى شراب عصير'.split(' ');
+  $('#sug').addEventListener('click', () => { const r = crypto.getRandomValues(new Uint32Array(5)); $('#mp').value = [...[...r].slice(0, 4).map(x => WORDS[x % WORDS.length]), 100 + r[4] % 900].join(' '); $('#mp').type = 'text'; $('[data-see=mp]').checked = true; say($('#ms'), 'اكتبها الآن في ورقة عندك.'); });
+  $('#mf').addEventListener('submit', async e => {
+    e.preventDefault(); const m = $('#mm').value, p = $('#mp').value, s = $('#ms'), b = $('#mf .wide'); if (!/^\S+@\S+\.\S+$/.test(m.trim())) return say(s, 'اكتب إيمايلك كاملًا.', true); const w = weak(p, m); if (w) return say(s, w, true);
+    hide('mp'); b.disabled = true; say(s, 'نحفظ دخولك…');
+    try { const d = await shut(m, p), sha = await blob(await b64(E8.encode(JSON.stringify(d)))); await commit(l => ({ next: l, files: [[DOOR, sha]] }), 'دخول الأستاذ'); door = d; $('#sm').textContent = m.trim(); $('#mf').reset(); say(s, ''); $('#saved').hidden = false; show('form'); scrollTo({ top: 0 }); }
+    catch (x) { if (x.code === 401) { store(KEY, null); key = ''; show('key'); say($('#ks'), why(x), true); } else say(s, why(x), true); } finally { b.disabled = false; }
+  });
 
   /* ---------- قراءة الملف في الجهاز ---------- */
   const script = u => new Promise((ok, no) => { const s = document.createElement('script'); s.src = u; s.onload = ok; s.onerror = () => no(new Bad('net')); document.head.append(s); });
   const lib = () => window.pdfjsLib ? Promise.resolve() : script(`${up}pdfjs/pdf.min.js`).then(() => { pdfjsLib.GlobalWorkerOptions.workerSrc = `${up}pdfjs/pdf.worker.min.js`; });
-  const no = t => Object.assign(new Error(t), { say: t });
   const clean = t => String(t || '').normalize('NFC').replace(/[\u0000-\u001f\u007f\u200b\u202a-\u202e\ufeff]/g, ' ').replace(/\s+/g, ' ').trim();
   const pic = (c, q = .82) => new Promise(r => c.toBlob(b => b && b.type === 'image/webp' ? r(b) : c.toBlob(r, 'image/jpeg', .86), 'image/webp', q));
   // عدّة صور تصير ملفًّا واحدًا: كل صورة في صفحة A4
@@ -197,7 +237,11 @@
     $('#ft').textContent = 'عدّل الملف'; $('#send').textContent = 'احفظ التعديل'; $('#undo').hidden = false; show('form'); $('#ft').scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
 
-  async function begin() { list = await fetchList('main'); clear(); from(); rows(); show('form'); }
+  async function begin(to = 'form') { list = await fetchList('main'); clear(); from(); rows(); show(to); }
   addEventListener('beforeunload', e => { if (root.dataset.state === 'work' && $('#wa').hidden && !/نبني/.test($('#ws').textContent)) e.preventDefault(); });
-  if (!key) show('key'); else begin().catch(e => { if (e.code === 401) { store(KEY, null); key = ''; show('key'); say($('#ks'), why(e), true); } else { clear(); from(); rows(); show('form'); say($('#us'), why(e), true); } });
+  (async () => {
+    door = await getDoor().catch(() => undefined); if (!key) return gate();
+    let later; try { later = sessionStorage.later; } catch {}
+    try { await begin(door === null && !later ? 'mail' : 'form'); } catch (e) { if (e.code === 401) { store(KEY, null); key = ''; gate(); show('key'); say($('#ks'), why(e), true); } else { clear(); from(); rows(); show('form'); say($('#us'), why(e), true); } }
+  })();
 })();

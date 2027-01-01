@@ -390,18 +390,37 @@ function panel(posts) {
   const tree = { repo: REPO, kinds: Object.fromEntries(KINDS_UP), places: PLACES.map(p => ({ id: p.id, gem: p.gem, t: p.t, full: !!p.full, units: p.units.map(u => [u.gem, u.s, u.slug]) })) };
   return layout({
     title: 'ارفع ملفًّا إلى موقعك', desc: 'صفحة الأستاذ.', p: 'nashr/', here: 'nashr/', index: false, cls: 'panel', js: 'rafa.js', extra: `\n<meta http-equiv="Content-Security-Policy" content="${CSP}"><meta name="referrer" content="no-referrer"><link rel="stylesheet" href="../rafa.css?${VER}">`,
-    body: up => `${head(up, 'write', 'ارفع ملفًّا', 'صفحة خاصّة بك، ولا يظهر زرّها لزوّار الموقع.')}
+    body: up => `${head(up, 'write', 'ارفع ملفًّا', 'صفحة خاصّة بصاحب الموقع وحده.')}
 <div id="rafa" data-state="wait">
-<section class="st-key"><div class="wrap narrow"><h2>فعّل الخانة في هذا الجهاز</h2>
-<p class="lead">مرّة واحدة في الهاتف، ومرّة واحدة في الكمبيوتر. وادخل موقعك دائمًا من Chrome، فالزرّ لا يظهر إلا حيث فعّلته.</p>
-<div class="box" id="outer" hidden><b>أنت الآن داخل فيسبوك أو تطبيق آخر.</b> افتح خانتك في Chrome، ثم فعّلها هناك.<br><a class="btn" href="intent://${SITE.replace('https://', '')}nashr/#Intent;scheme=https;package=com.android.chrome;end">افتح في Chrome</a></div>
-<ol class="steps one"><li><h3>افتح صفحة المفتاح</h3><p>اضغط الزرّ، وادخل بحسابك في GitHub إن طلب منك.</p><p><a class="btn" href="${esc(TOKEN)}" target="_blank" rel="noopener noreferrer">افتح صفحة المفتاح</a></p></li>
+<div class="wrap narrow" id="outer" hidden><div class="box"><b>أنت الآن داخل فيسبوك أو تطبيق آخر.</b> الأفضل أن تفتح خانتك في Chrome، فهذا المتصفّح قد لا يقبل اختيار الملفات.<br><a class="btn" href="intent://${SITE.replace('https://', '')}nashr/#Intent;scheme=https;package=com.android.chrome;end">افتح في Chrome</a></div></div>
+<section class="st-login"><div class="wrap narrow"><h2>ادخل إلى خانتك</h2>
+<p class="lead">بإيمايلك وكلمة السرّ التي اخترتها.</p>
+<form id="lf" class="ask" novalidate><label class="fld">إيمايلك<input id="lm" type="email" name="email" dir="ltr" autocomplete="username" autocapitalize="off" spellcheck="false"></label>
+<label class="fld">كلمة السرّ<input id="lp" type="password" name="password" dir="auto" autocomplete="current-password" autocapitalize="off" spellcheck="false"></label>
+<label class="see"><input type="checkbox" data-see="lp">أظهر كلمة السرّ</label>
+<button class="btn big wide">ادخل</button><p class="say" id="ls" role="status"></p></form>
+<p class="other"><button type="button" class="btn ghost" id="first">أوّل مرّة، أو نسيت كلمة السرّ؟</button></p></div></section>
+
+<section class="st-key"><div class="wrap narrow"><h2>فعّل خانتك</h2>
+<p class="lead">مرّة واحدة فقط. بعدها تدخل من أيّ جهاز بإيمايلك وكلمة سرّ تختارها.</p>
+<ol class="steps one"><li><h3>افتح صفحة المفتاح</h3><p>اضغط الزرّ، وادخل إلى GitHub بحسابك إن طلب منك ذلك.</p><p><a class="btn" href="${esc(TOKEN)}" target="_blank" rel="noopener noreferrer">افتح صفحة المفتاح</a></p></li>
 <li><h3>اختر موقعك وحده</h3><p>انزل إلى ${kb('Repository access')} واختر ${kb('Only select repositories')}، ثم اضغط ${kb('Select repositories')} واختر ${kb('manara')}</p></li>
 <li><h3>أنشئ المفتاح وانسخه</h3><p>انزل إلى آخر الصفحة واضغط ${kb('Generate token')}، ثم أكّد. سيظهر سطر يبدأ بـ ${kb('github_pat_')}: انسخه كاملًا، فهو لا يظهر إلا مرّة واحدة.</p></li>
-<li><h3>ألصقه هنا</h3><form id="kf"><input type="text" name="username" autocomplete="username" value="manara" readonly hidden><input id="kv" type="password" name="password" dir="ltr" autocomplete="current-password" autocapitalize="off" spellcheck="false" aria-label="المفتاح" placeholder="github_pat_…"><button class="btn">فعّل الخانة</button></form><p class="say" id="ks" role="status"></p></li></ol>
-<p class="box">المفتاح مثل مفتاح بيتك: <b>لا تصوّره ولا ترسله لأحد.</b> وإن سألك Chrome عن حفظه فاقبل، ليملأه وحده في المرّة القادمة.</p></div></section>
+<li><h3>ألصقه هنا</h3><form id="kf" autocomplete="off"><input id="kv" type="text" name="k" dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="المفتاح" placeholder="github_pat_…"><button class="btn">تابع</button></form><p class="say" id="ks" role="status"></p></li></ol>
+<p class="box">المفتاح مثل مفتاح بيتك: <b>لا تصوّره ولا ترسله لأحد.</b></p>
+<p class="other" id="havep" hidden><button type="button" class="btn ghost" id="have">عندي كلمة سرّ، أريد الدخول</button></p></div></section>
+
+<section class="st-mail"><div class="wrap narrow"><h2>اختر دخولك</h2>
+<p class="lead">لا تُفتح الخانة في أيّ جهاز إلا بهذا الإيمايل وهذه الكلمة معًا.</p>
+<form id="mf" class="ask" novalidate><label class="fld">إيمايلك<input id="mm" type="email" name="email" dir="ltr" autocomplete="username" autocapitalize="off" spellcheck="false"></label>
+<label class="fld">كلمة سرّ جديدة <small>12 حرفًا على الأقل</small><input id="mp" type="password" name="password" dir="auto" autocomplete="new-password" autocapitalize="off" spellcheck="false"></label>
+<div class="row"><label class="see"><input type="checkbox" data-see="mp">أظهر كلمة السرّ</label><button type="button" class="btn ghost" id="sug">اقترح لي كلمة قوية</button></div>
+<button class="btn big wide">احفظ دخولي</button><p class="say" id="ms" role="status"></p></form>
+<p class="box">اكتب كلمة السرّ في ورقة عندك. <b>لا تصوّرها ولا ترسلها لأحد.</b> وإيمايلك لا يظهر في الموقع.</p>
+<p class="other"><button type="button" class="btn ghost" id="later">لاحقًا</button></p></div></section>
 
 <section class="st-form"><div class="wrap narrow"><h2 id="ft">ارفع ملفًّا</h2>
+<p class="box" id="saved" hidden><b>حُفظ دخولك بهذا الإيمايل وحده:</b> <span class="em" id="sm" dir="ltr"></span> في أيّ جهاز آخر اكتبه مع كلمة السرّ، وتُفتح لك الخانة.</p>
 <p class="box" id="wide" hidden>الخانة تعمل، لكنّ هذا المفتاح يفتح كل مستودعاتك في GitHub. الأفضل أن تحذفه من <a href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noopener noreferrer">مفاتيحك</a>، ثم تنشئ غيره وتختار manara وحده.</p>
 <form id="uf" novalidate>
 <label class="drop" id="drop"><input type="file" id="file" accept=".pdf,application/pdf,image/*" multiple><span class="ph">${svg.plus}<b>اختر الملف</b><small>ملف PDF حتى 30 ميغابايت، أو صورة أو عدّة صور</small><small class="pc">أو اسحبه إلى هنا</small></span><span class="got" hidden><img alt="" width="96" height="136"><span><b id="fn" dir="auto"></b><small id="fi"></small><em>غيّر الملف</em></span></span></label>
@@ -429,7 +448,7 @@ ${SECTIONS.filter(s => !s.units && !s.places).map(s => `<a href="${esc(NEW(s.t))
 <li><h3>انشر</h3><p>اضغط الزر الأخضر في الأسفل. يظهر المقال في وحدته بعد دقيقتين.</p></li></ol>
 <p>لكتابة معادلة ضعها بين علامتي دولار: <code dir="ltr">$f(x)=e^{x}-1$</code></p>
 ${posts.length ? `<h3 class="kind">مقالاتك</h3><p class="lead">للتعديل: افتح المقال، ثم النقاط الثلاث أعلى النص، ثم ${kb('Edit')}. وللحذف: انزل إلى آخر الصفحة واضغط ${kb('Close issue')}</p><ul class="mine">${posts.map(p => `<li><span><b>${esc(p.t)}</b><span class="mt">${label(p)}</span></span><a class="btn ghost" href="https://github.com/${REPO}/issues/${p.n}">عدّل أو احذف</a></li>`).join('')}</ul>` : ''}</details></div></section>
-<section class="st-off" hidden><div class="wrap narrow"><button class="btn ghost" id="off">أوقف الخانة في هذا الجهاز</button><p class="meta">استعمله إن كان الجهاز لغيرك. ولإلغاء المفتاح نهائيًّا: <a href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noopener noreferrer">مفاتيحك في GitHub</a></p></div></section>
+<section class="st-off" hidden><div class="wrap narrow"><div class="go"><button class="btn ghost" id="off">اخرج من هذا الجهاز</button><button class="btn ghost" id="chg">غيّر كلمة السرّ</button></div><p class="meta">اخرج إن كان الجهاز لغيرك. ولإلغاء المفتاح نهائيًّا: <a href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noopener noreferrer">مفاتيحك في GitHub</a></p></div></section>
 <script type="application/json" id="tree">${JSON.stringify(tree).replace(/</g, '\\u003c')}</script>`,
   });
 }
