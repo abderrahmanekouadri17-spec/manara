@@ -188,7 +188,8 @@ const SHELVES = [['الدرس والتمارين', 'sgthqk'], ['التحضير �
 const docs = JSON.parse(fs.readFileSync(new URL('maktaba.json', import.meta.url), 'utf8')).map(d => ({ ...d, lib: true, n: `k${d.id}`, h: `k/${d.id}/`, cover: d.parts[0].c, pages: d.parts.reduce((n, p) => n + p.n, 0),
   in: d.in.map(x => { const [, c, g, p, l] = x.match(/^(.*?):(\w*)(?:@(\d+)\|(.+))?$/); return { c, u: g ? same(byId[c], g).slug : '', p: +p || 0, l }; }) }));
 const order = d => 'sgthqkbfm'.indexOf(d.k);
-const y2 = d => d.in.some(x => x.c === '2as'), level = d => y2(d) ? 'السنة الثانية ثانوي' : 'السنة الثالثة ثانوي';
+const y2 = d => d.in.some(x => x.c === '2as'), y3 = d => d.in.some(x => /^bac\/3/.test(x.c)), YEAR = y => y ? 'السنة الثانية ثانوي' : 'السنة الثالثة ثانوي';
+const level = d => y2(d) && y3(d) ? 'السنتان الثانية والثالثة ثانوي' : YEAR(y2(d));
 const streams = d => d.id === '40' ? 'تسيير واقتصاد' : d.id === '79' ? 'علوم تجريبية، رياضيات، تقني رياضي، تسيير واقتصاد' : y2(d) || STREAMS.every(s => d.in.some(x => x.c === s)) ? 'علوم تجريبية، رياضيات، تقني رياضي' : [['bac/3se', 'علوم تجريبية'], ['bac/3m', 'رياضيات'], ['bac/3tm', 'تقني رياضي']].filter(([c]) => d.in.some(x => x.c === c)).map(x => x[1]).join('، ');
 const partsOf = n => n === 2 ? 'جزآن' : `${n} أجزاء`;
 const bk = (up, c, lazy = true) => `<span class="bk"><img src="${up}${c}" width="560" height="792" alt=""${lazy ? ' loading="lazy"' : ''} draggable="false"></span>`;
@@ -311,15 +312,16 @@ ${twin.length ? `<h3 class="kind">الوحدة نفسها في أقسام أخر
 function section(s, posts) {
   const every = listed(posts, s), D = every.filter(p => p.lib), list = own1(every), G = new Map();
   // الملخّصات حسب السنة، والتمارين حسب الوحدة
-  for (const d of D) { const w = d.in.map(unitOf).find(Boolean), k = s.id === 'tamarin' ? `${y2(d) ? 2 : 3}-${w.gem}` : s.id === 'mulakhasat' ? `${y2(d) ? 2 : 3}` : ''; G.has(k) || G.set(k, { w, y: y2(d), l: [] }); G.get(k).l.push(d); }
-  const g = [...G].map(([k, v]) => ({ id: `w${k}`, ...v, t: s.id === 'tamarin' ? (k === '3-lim' ? 'النهايات والاشتقاقية' : v.w.s) : level(v.l[0]) })), years = s.id === 'tamarin' ? [[false, 'السنة الثالثة ثانوي'], [true, 'السنة الثانية ثانوي']] : [];
+  for (const d of D) for (const y of y2(d) && y3(d) ? [true, false] : [y2(d)]) { const w = d.in.map(unitOf).find(Boolean), k = s.id === 'tamarin' ? `${y ? 2 : 3}-${w.gem}` : s.id === 'mulakhasat' ? `${y ? 2 : 3}` : ''; G.has(k) || G.set(k, { w, y, l: [] }); G.get(k).l.includes(d) || G.get(k).l.push(d); }
+  for (const x of G.values()) if (x.l.some(d => y2(d) && y3(d))) x.l.sort((a, b) => order(a) - order(b));
+  const g = [...G].map(([k, v]) => ({ id: `w${k}`, ...v, t: s.id === 'tamarin' ? (k === '3-lim' ? 'النهايات والاشتقاقية' : v.w.s) : YEAR(v.y) })), years = s.id === 'tamarin' ? [[false, 'السنة الثالثة ثانوي'], [true, 'السنة الثانية ثانوي']] : [];
   return layout({
     title: `${s.t}: ${NAME}`, desc: s.d, p: `${s.id}/`, here: `${s.id}/`, cls: 'list',
     body: up => `${head(up, s.gem, s.t, s.d)}
 <section${years.length || list.length || !D.length ? '' : ' class="mine-only bare"'}><div class="wrap">${add([s.t, `أضف مقالًا في ${s.t}`])}
 ${years.map(([y, t]) => `<h3 class="kind">${t}</h3><ul class="chips">${g.filter(x => x.y === y).map(x => `<li><a href="#${x.id}">${still(up, x.w.gem, 44)}<span>${x.t}</span></a></li>`).join('')}</ul>`).join('')}
 ${list.length ? rows(up, list) : D.length ? '' : `<div class="empty"><p>أول مقال في هذا القسم في الطريق.</p><a class="btn" href="${up}bac/">تصفّح وحدات البكالوريا</a></div>`}</div></section>
-${g.map((x, i) => `<section class="group${i % 2 ? '' : ' sheet'}" id="${x.id}"><div class="wrap">${g.length > 1 ? `<h2>${x.t}</h2>${s.id === 'tamarin' ? `<p class="lead">${level(x.l[0])}</p>` : ''}` : ''}${shelf(up, x.l)}</div></section>`).join('')}`,
+${g.map((x, i) => `<section class="group${i % 2 ? '' : ' sheet'}" id="${x.id}"><div class="wrap">${g.length > 1 ? `<h2>${x.t}</h2>${s.id === 'tamarin' ? `<p class="lead">${YEAR(x.y)}</p>` : ''}` : ''}${shelf(up, x.l)}</div></section>`).join('')}`,
   });
 }
 
@@ -333,7 +335,7 @@ function docPage(d) {
   return layout({
     title: `${d.t}، ${level(d)}`, desc: d.d, p: d.h, here: y2(d) ? '2as/' : d.k === 'k' ? 'kutub/' : d.k === 'g' ? 'adilla/' : 'bac/', image: d.cover, cls: 'file', reads,
     extra: `\n<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>`,
-    body: up => `${head(up, w.gem, esc(d.t), streams(d), d.k === 'g' ? `<a href="${up}adilla/">الأدلة الذهبية</a>` : `<a href="${up}${y2(d) ? '2as' : 'bac'}/">${level(d)}</a>`)}
+    body: up => `${head(up, w.gem, esc(d.t), streams(d), d.k === 'g' ? `<a href="${up}adilla/">الأدلة الذهبية</a>` : y2(d) && y3(d) ? `<a href="${up}2as/">السنة الثانية</a> <a href="${up}bac/">والسنة الثالثة</a>` : `<a href="${up}${y2(d) ? '2as' : 'bac'}/">${level(d)}</a>`)}
 <section><div class="wrap opened">
 <${one ? 'button data-read="0" aria-label="اقرأ الملف"' : 'div'} class="cov">${bk(up, d.cover, false)}</${one ? 'button' : 'div'}>
 <div class="inf"><p>${esc(d.d)}</p>${d.b.length ? `<ul class="ticks">${d.b.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
