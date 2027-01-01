@@ -393,7 +393,7 @@ function panel(posts) {
     body: up => `${head(up, 'write', 'ارفع ملفًّا', 'صفحة خاصّة بك، ولا يظهر زرّها لزوّار الموقع.')}
 <div id="rafa" data-state="wait">
 <section class="st-key"><div class="wrap narrow"><h2>فعّل الخانة في هذا الجهاز</h2>
-<p class="lead">مرّة واحدة في الهاتف، ومرّة واحدة في الحاسوب. ثم ترفع ما تشاء.</p>
+<p class="lead">مرّة واحدة في الهاتف، ومرّة واحدة في الكمبيوتر. ثم ترفع ما تشاء.</p>
 <ol class="steps one"><li><h3>افتح صفحة المفتاح</h3><p>اضغط الزرّ، وادخل بحسابك في GitHub إن طلب منك.</p><p><a class="btn" href="${esc(TOKEN)}" target="_blank" rel="noopener noreferrer">افتح صفحة المفتاح</a></p></li>
 <li><h3>اختر موقعك وحده</h3><p>انزل إلى ${kb('Repository access')} واختر ${kb('Only select repositories')}، ثم اضغط ${kb('Select repositories')} واختر ${kb('manara')}</p></li>
 <li><h3>أنشئ المفتاح وانسخه</h3><p>انزل إلى آخر الصفحة واضغط ${kb('Generate token')}، ثم أكّد. سيظهر سطر يبدأ بـ ${kb('github_pat_')}: انسخه كاملًا، فهو لا يظهر إلا مرّة واحدة.</p></li>
@@ -403,7 +403,7 @@ function panel(posts) {
 <section class="st-form"><div class="wrap narrow"><h2 id="ft">ارفع ملفًّا</h2>
 <p class="box" id="wide" hidden>الخانة تعمل، لكنّ هذا المفتاح يفتح كل مستودعاتك في GitHub. الأفضل أن تحذفه من <a href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noopener noreferrer">مفاتيحك</a>، ثم تنشئ غيره وتختار manara وحده.</p>
 <form id="uf" novalidate>
-<label class="drop" id="drop"><input type="file" id="file" accept=".pdf,application/pdf,image/*" multiple><span class="ph">${svg.plus}<b>اختر الملف</b><small>ملف PDF، أو صورة أو عدّة صور</small><small class="pc">أو اسحبه إلى هنا</small></span><span class="got" hidden><img alt="" width="96" height="136"><span><b id="fn" dir="auto"></b><small id="fi"></small><em>غيّر الملف</em></span></span></label>
+<label class="drop" id="drop"><input type="file" id="file" accept=".pdf,application/pdf,image/*" multiple><span class="ph">${svg.plus}<b>اختر الملف</b><small>ملف PDF حتى 30 ميغابايت، أو صورة أو عدّة صور</small><small class="pc">أو اسحبه إلى هنا</small></span><span class="got" hidden><img alt="" width="96" height="136"><span><b id="fn" dir="auto"></b><small id="fi"></small><em>غيّر الملف</em></span></span></label>
 <fieldset><legend>ما هذا الملف؟</legend><div class="opts">${KINDS_UP.map(([v, t]) => opt('radio', 'k', v, t)).join('')}</div></fieldset>
 <fieldset id="who"><legend>لمن؟ <small>اختر واحدًا أو أكثر</small></legend><div class="opts">${[['2as', 'السنة الثانية'], ...BACS.slice(0, 3).map(b => [b.id, b.t])].map(([v, t]) => opt('checkbox', 'y', v, t)).join('')}</div></fieldset>
 <label class="fld">الوحدة<select id="unit"></select><small id="un"></small></label>
