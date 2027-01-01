@@ -46,6 +46,8 @@
     key = k; await api('git/blobs', { method: 'POST', body: { content: 'منارة', encoding: 'utf-8' } });     // هل يسمح بالكتابة؟
     store(KEY, k);
   }
+  // داخل فيسبوك ونحوه ذاكرة منفصلة عن Chrome، فلا ينفع التفعيل هناك
+  $('#outer').hidden = !/FBAN|FBAV|FB_IAB|Instagram|Messenger|TikTok|musical_ly|Snapchat|; wv\)/.test(navigator.userAgent);
   $('#kf').addEventListener('submit', async e => {
     e.preventDefault(); const v = $('#kv').value.trim(), b = $('#kf button'), s = $('#ks');
     if (!/^(github_pat_|ghp_)\w{20,}$/.test(v)) return say(s, v ? 'هذا ليس المفتاح كاملًا. المفتاح سطر طويل يبدأ بـ github_pat_' : 'ألصق المفتاح أوّلًا.', true);
@@ -166,16 +168,18 @@
       const gone = F && was && was.s !== part.s ? [[`${was.s}.bin`, null], [was.c, null]] : [];
       return { next: cur ? l.map(x => x === cur ? d : x) : [d, ...l], files: F ? [...gone, [`${part.s}.bin`, J.up.sha], [part.c, J.up.csha]] : [] };
     }, `${J.old ? 'تعديل' : 'رفع'} ملف: ${J.t}`);
-    const ok = await live(p => p.some(x => x.h === `k/${d.id}/` && x.e === d.e)), word = J.old ? 'حُفظ التعديل' : 'وصل ملفك إلى الموقع'; clear(); rows(); done(word, ok ? `«${d.t}» ظاهر الآن في مكانه.` : `«${d.t}» محفوظ، وسيظهر وحده بعد دقائق قليلة.`, `${up}k/${d.id}/`);
+    const ok = await live(p => p.some(x => x.h === `k/${d.id}/` && x.e === d.e)), word = J.old ? 'حُفظ التعديل' : 'وصل ملفك إلى الموقع'; if (ok) await renew(d.id, [...d.in, ...(J.old ? J.old.in : [])]); clear(); rows(); done(word, ok ? `«${d.t}» ظاهر الآن في مكانه.` : `«${d.t}» محفوظ، وسيظهر وحده بعد دقائق قليلة.`, `${up}k/${d.id}/`);
   }
   async function remove() {
     const d = job.old; bar(.5, 'نحذف الملف…'); await commit(l => { const x = l.find(q => q.id === d.id); return { next: l.filter(q => q.id !== d.id), files: x ? x.parts.flatMap(p => [[`${p.s}.bin`, null], [p.c, null]]) : [] }; }, `حذف ملف: ${d.t}`);
-    const ok = await live(p => !p.some(x => x.h === `k/${d.id}/`)); clear(); rows(); done('حُذف الملف', ok ? `«${d.t}» لم يعد في الموقع.` : `«${d.t}» سيختفي وحده بعد دقائق قليلة.`, up);
+    const ok = await live(p => !p.some(x => x.h === `k/${d.id}/`)); if (ok) await renew(d.id, d.in); clear(); rows(); done('حُذف الملف', ok ? `«${d.t}» لم يعد في الموقع.` : `«${d.t}» سيختفي وحده بعد دقائق قليلة.`, up);
   }
   // ننتظر حتى تُبنى الصفحات ويظهر التغيير للزوّار
   async function live(test) {
     const t0 = Date.now(); for (let t = 0; t < 420; t = (Date.now() - t0) / 1e3) { bar(.86 + .13 * (1 - Math.exp(-t / 70)), 'حُفظ في موقعك، ونبني صفحته الآن…', 'يأخذ هذا نحو دقيقتين. يمكنك إغلاق الصفحة، فالملف وصل.'); await nap(6000); try { const r = await fetch(`${up}posts.json?${Date.now()}`, { cache: 'no-store' }); if (r.ok && test(await r.json())) return true; } catch {} } return false;
   }
+  // المتصفّح يحتفظ بالصفحات عشر دقائق، فنجدّد ما تغيّر منها حتى يرى الأستاذ ملفّه في مكانه حالًا
+  const renew = (id, places) => Promise.all([...new Set(['', 'mulakhasat/', 'tamarin/', 'kutub/', `k/${id}/`, ...places.flatMap(x => { const [c, g] = x.split(':'), u = g && at(c)?.units.find(u => u[0] === g); return [`${c}/`, ...(u ? [`${c}/${u[2]}/`] : [])]; })])].map(u => fetch(up + u, { cache: 'reload' }).catch(() => {})));
   function done(t, s, href) { $('#dt').textContent = t; $('#ds').textContent = s; $('#see').href = href; $('#see').textContent = href === up ? 'الصفحة الرئيسية' : 'افتح الملف'; show('done'); scrollTo({ top: 0 }); }
   $('#more').addEventListener('click', () => { clear(); show('form'); scrollTo({ top: 0 }); }); $('#undo').addEventListener('click', clear);
 

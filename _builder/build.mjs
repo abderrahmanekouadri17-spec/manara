@@ -387,18 +387,19 @@ const TOKEN = `https://github.com/settings/personal-access-tokens/new?name=${enc
 function panel(posts) {
   const pick = (up, g, t, l, all) => `<details><summary>${still(up, g, 58)}<span>${t}</span></summary><ul class="chips">${all ? `<li><a href="${esc(NEW(t))}">${still(up, 'bac', 44)}<span>${all}</span></a></li>` : ''}${l.map(u => `<li><a href="${esc(NEW(`${t} / ${u.t}`))}">${still(up, u.gem, 44)}<span>${u.s}</span></a></li>`).join('')}</ul></details>`;
   const opt = (type, name, v, t) => `<label class="opt"><input type="${type}" name="${name}" value="${v}"><span>${t}</span></label>`, kb = t => `<span class="key" dir="ltr">${t}</span>`;
-  const tree = { repo: REPO, kinds: Object.fromEntries(KINDS_UP), places: PLACES.map(p => ({ id: p.id, gem: p.gem, t: p.t, full: !!p.full, units: p.units.map(u => [u.gem, u.s]) })) };
+  const tree = { repo: REPO, kinds: Object.fromEntries(KINDS_UP), places: PLACES.map(p => ({ id: p.id, gem: p.gem, t: p.t, full: !!p.full, units: p.units.map(u => [u.gem, u.s, u.slug]) })) };
   return layout({
     title: 'ارفع ملفًّا إلى موقعك', desc: 'صفحة الأستاذ.', p: 'nashr/', here: 'nashr/', index: false, cls: 'panel', js: 'rafa.js', extra: `\n<meta http-equiv="Content-Security-Policy" content="${CSP}"><meta name="referrer" content="no-referrer"><link rel="stylesheet" href="../rafa.css?${VER}">`,
     body: up => `${head(up, 'write', 'ارفع ملفًّا', 'صفحة خاصّة بك، ولا يظهر زرّها لزوّار الموقع.')}
 <div id="rafa" data-state="wait">
 <section class="st-key"><div class="wrap narrow"><h2>فعّل الخانة في هذا الجهاز</h2>
-<p class="lead">مرّة واحدة في الهاتف، ومرّة واحدة في الكمبيوتر. ثم ترفع ما تشاء.</p>
+<p class="lead">مرّة واحدة في الهاتف، ومرّة واحدة في الكمبيوتر. وادخل موقعك دائمًا من Chrome، فالزرّ لا يظهر إلا حيث فعّلته.</p>
+<div class="box" id="outer" hidden><b>أنت الآن داخل فيسبوك أو تطبيق آخر.</b> افتح خانتك في Chrome، ثم فعّلها هناك.<br><a class="btn" href="intent://${SITE.replace('https://', '')}nashr/#Intent;scheme=https;package=com.android.chrome;end">افتح في Chrome</a></div>
 <ol class="steps one"><li><h3>افتح صفحة المفتاح</h3><p>اضغط الزرّ، وادخل بحسابك في GitHub إن طلب منك.</p><p><a class="btn" href="${esc(TOKEN)}" target="_blank" rel="noopener noreferrer">افتح صفحة المفتاح</a></p></li>
 <li><h3>اختر موقعك وحده</h3><p>انزل إلى ${kb('Repository access')} واختر ${kb('Only select repositories')}، ثم اضغط ${kb('Select repositories')} واختر ${kb('manara')}</p></li>
 <li><h3>أنشئ المفتاح وانسخه</h3><p>انزل إلى آخر الصفحة واضغط ${kb('Generate token')}، ثم أكّد. سيظهر سطر يبدأ بـ ${kb('github_pat_')}: انسخه كاملًا، فهو لا يظهر إلا مرّة واحدة.</p></li>
-<li><h3>ألصقه هنا</h3><form id="kf" autocomplete="off"><input id="kv" type="password" dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="المفتاح" placeholder="github_pat_…"><button class="btn">فعّل الخانة</button></form><p class="say" id="ks" role="status"></p></li></ol>
-<p class="box">المفتاح مثل مفتاح بيتك: يُحفظ في هذا الجهاز وحده. <b>لا تصوّره ولا ترسله لأحد.</b></p></div></section>
+<li><h3>ألصقه هنا</h3><form id="kf"><input type="text" name="username" autocomplete="username" value="manara" readonly hidden><input id="kv" type="password" name="password" dir="ltr" autocomplete="current-password" autocapitalize="off" spellcheck="false" aria-label="المفتاح" placeholder="github_pat_…"><button class="btn">فعّل الخانة</button></form><p class="say" id="ks" role="status"></p></li></ol>
+<p class="box">المفتاح مثل مفتاح بيتك: <b>لا تصوّره ولا ترسله لأحد.</b> وإن سألك Chrome عن حفظه فاقبل، ليملأه وحده في المرّة القادمة.</p></div></section>
 
 <section class="st-form"><div class="wrap narrow"><h2 id="ft">ارفع ملفًّا</h2>
 <p class="box" id="wide" hidden>الخانة تعمل، لكنّ هذا المفتاح يفتح كل مستودعاتك في GitHub. الأفضل أن تحذفه من <a href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noopener noreferrer">مفاتيحك</a>، ثم تنشئ غيره وتختار manara وحده.</p>

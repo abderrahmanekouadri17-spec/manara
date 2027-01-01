@@ -5,6 +5,8 @@
   const up = document.body.dataset.up, ua = navigator.userAgent;
   // جهاز الأستاذ: أزرار الرفع والإضافة لا تظهر إلا في جهاز فُعّلت فيه خانته (rafa.js)
   try { if (localStorage['manara.key']) document.documentElement.classList.add('ustadh'); } catch {}
+  // باب الأستاذ: ثلاث ضغطات متتابعة على الشعار في أسفل الصفحة تفتح خانته من أيّ متصفّح. لا ترفع الخانة شيئًا بلا مفتاحه
+  let taps = []; $('footer img').addEventListener('click', e => { taps = [...taps.filter(t => e.timeStamp - t < 1600), e.timeStamp]; if (taps.length > 2) { taps = []; location.href = ($('.fab') || { href: `${up}nashr/` }).href; } });
   // الأيقونة المضغوطة هي التي تنتقل إلى الصفحة التالية
   document.addEventListener('click', e => { const a = e.target.closest('a[href]'), g = a && a.querySelector('.gem'); if (!g || e.defaultPrevented) return; all('.gem').forEach(x => { x.style.viewTransitionName = x === g ? 'gem' : 'none'; }); });
   addEventListener('pageshow', e => { if (e.persisted) all('.gem').forEach(x => { x.style.viewTransitionName = ''; }); });
