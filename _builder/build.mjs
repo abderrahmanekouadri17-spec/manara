@@ -383,7 +383,7 @@ ${more.length ? `<section class="sheet"><div class="wrap"><h2>اقرأ أيضً�
 // صفحة الأستاذ: خانة الرفع (rafa.js) أوّلًا، ثم كتابة المقالات
 const KINDS_UP = [['s', 'ملخّص الدرس'], ['t', 'تمارين'], ['h', 'تمارين محلولة'], ['b', 'تمارين بكالوريات جزائرية'], ['f', 'تمارين بكالوريات أجنبية'], ['m', 'تمارين مقترحة'], ['x', 'فرض أو اختبار أو موضوع كامل'], ['g', 'دليل ذهبي'], ['k', 'كتاب']];
 const CSP = "default-src 'none'; script-src 'self' 'inline-speculation-rules'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' data:; connect-src 'self' https://api.github.com; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'self'";
-const TOKEN = `https://github.com/settings/personal-access-tokens/new?name=${encodeURIComponent('Manara upload')}&description=${encodeURIComponent('رفع الملفات إلى موقع منارة الرياضيات')}&expires_in=366&contents=write`;
+const TOKEN = `https://github.com/settings/personal-access-tokens/new?name=${encodeURIComponent('Manara upload')}&description=${encodeURIComponent('رفع الملفات إلى موقع منارة الرياضيات')}&expires_in=365&contents=write`;
 function panel(posts) {
   const pick = (up, g, t, l, all) => `<details><summary>${still(up, g, 58)}<span>${t}</span></summary><ul class="chips">${all ? `<li><a href="${esc(NEW(t))}">${still(up, 'bac', 44)}<span>${all}</span></a></li>` : ''}${l.map(u => `<li><a href="${esc(NEW(`${t} / ${u.t}`))}">${still(up, u.gem, 44)}<span>${u.s}</span></a></li>`).join('')}</ul></details>`;
   const opt = (type, name, v, t) => `<label class="opt"><input type="${type}" name="${name}" value="${v}"><span>${t}</span></label>`, kb = t => `<span class="key" dir="ltr">${t}</span>`;
@@ -404,8 +404,8 @@ function panel(posts) {
 <section class="st-key"><div class="wrap narrow"><h2>فعّل خانتك</h2>
 <p class="lead">مرّة واحدة فقط. بعدها تدخل من أيّ جهاز بإيمايلك وكلمة سرّ تختارها.</p>
 <ol class="steps one"><li><h3>افتح صفحة المفتاح</h3><p>اضغط الزرّ، وادخل إلى GitHub بحسابك إن طلب منك ذلك.</p><p><a class="btn" href="${esc(TOKEN)}" target="_blank" rel="noopener noreferrer">افتح صفحة المفتاح</a></p></li>
-<li><h3>اختر موقعك وحده</h3><p>انزل إلى ${kb('Repository access')} واختر ${kb('Only select repositories')}، ثم اضغط ${kb('Select repositories')} واختر ${kb('manara')}</p></li>
-<li><h3>أنشئ المفتاح وانسخه</h3><p>انزل إلى آخر الصفحة واضغط ${kb('Generate token')}، ثم أكّد. سيظهر سطر يبدأ بـ ${kb('github_pat_')}: انسخه كاملًا، فهو لا يظهر إلا مرّة واحدة.</p></li>
+<li><h3>اختر موقعك وحده</h3><p>انزل إلى ${kb('Repository access')}. انقل النقطة من ${kb('All repositories')} إلى ${kb('Only select repositories')}، ثم اضغط ${kb('Select repositories')} واختر ${kb('manara')} وحده.</p></li>
+<li><h3>أنشئ المفتاح وانسخه</h3><p>انزل إلى آخر الصفحة واضغط ${kb('Generate token')}، ثم أكّد. سيظهر سطر يبدأ بـ ${kb('github_pat_')}: اضغط علامة النسخ بجانبه، فهو لا يظهر إلا مرّة واحدة.</p></li>
 <li><h3>ألصقه هنا</h3><form id="kf" autocomplete="off"><input id="kv" type="text" name="k" dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="المفتاح" placeholder="github_pat_…"><button class="btn">تابع</button></form><p class="say" id="ks" role="status"></p></li></ol>
 <p class="box">المفتاح مثل مفتاح بيتك: <b>لا تصوّره ولا ترسله لأحد.</b></p>
 <p class="other" id="havep" hidden><button type="button" class="btn ghost" id="have">عندي كلمة سرّ، أريد الدخول</button></p></div></section>
