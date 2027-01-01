@@ -145,7 +145,7 @@ function layout({ title, desc, body, p = '', here = '', math = false, image = 'o
 <meta name="description" content="${esc(desc)}">
 ${index ? `<link rel="canonical" href="${SITE}${p}">` : '<meta name="robots" content="noindex">'}
 <meta name="theme-color" content="#fbf6ea">
-<link rel="icon" href="${up}icon-180.png"><link rel="apple-touch-icon" href="${up}icon-180.png">
+<link rel="icon" href="${up}icon-180.png"><link rel="apple-touch-icon" href="${up}site-180.png"><link rel="manifest" href="${up}manifest.webmanifest"><meta name="apple-mobile-web-app-title" content="موقع المنارة">
 <link rel="alternate" type="application/rss+xml" title="${NAME}" href="${up}rss.xml">
 <meta property="og:type" content="${cls === 'post' ? 'article' : 'website'}"><meta property="og:locale" content="ar_DZ"><meta property="og:site_name" content="${NAME}">
 <meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:url" content="${SITE}${p}"><meta property="og:image" content="${SITE}${image}">

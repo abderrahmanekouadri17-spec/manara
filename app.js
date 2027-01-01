@@ -1,4 +1,6 @@
 (() => {
+  // لا شريط تثبيت تلقائيًّا، حتى لا يخلط الزائر بين الموقع والتطبيق. وتبقى «إضافة إلى الشاشة الرئيسية» في قائمة المتصفّح
+  addEventListener('beforeinstallprompt', e => e.preventDefault());
   const $ = (s, r = document) => r.querySelector(s), all = (s, r = document) => [...r.querySelectorAll(s)];
   const up = document.body.dataset.up, ua = navigator.userAgent;
   // هاتف الأستاذ: من فتح صفحة النشر مرّة تظهر له أزرار الإضافة في كل قسم ووحدة. المقالات لا يُنشر منها إلا ما كتبه بحسابه
