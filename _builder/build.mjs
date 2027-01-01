@@ -167,7 +167,7 @@ ${here === 'nashr/' ? '' : `<a class="mine-only fab" href="${up}nashr/${at}">${s
 `}<footer><div class="wrap">
 <img src="${up}logo.webp" width="1200" height="501" alt="قوادري للرياضيات" loading="lazy">
 <p>من إعداد ${TEACHER}، ثانوية الشيخ نعيم النعيمي بالجلفة.</p>
-<p class="links"><a href="https://www.facebook.com/share/188XAU3Q8i/">فيسبوك</a><a href="https://youtube.com/channel/UCT9fXfyjOu1kSdBOljVjSug">يوتيوب</a><a href="${up}privacy.html">سياسة الخصوصية</a></p>
+<p class="links"><a href="${new URL(SITE).origin}/">منارة الرياضيات</a><a href="https://www.facebook.com/share/188XAU3Q8i/">فيسبوك</a><a href="https://youtube.com/channel/UCT9fXfyjOu1kSdBOljVjSug">يوتيوب</a><a href="${up}privacy.html">سياسة الخصوصية</a></p>
 <p class="tiny">موقع مستقلّ، لا يتبع وزارة التربية الوطنية ولا يمثّلها.</p>
 </div></footer>
 <dialog id="seek" aria-label="البحث"><form method="dialog"><label for="q">ابحث في الموقع</label><div class="qrow"><input id="q" type="search" autocomplete="off" placeholder="مثال: الدوال الأسية"><button aria-label="إغلاق">${svg.shut}</button></div></form><div id="hits" role="status"></div></dialog>
