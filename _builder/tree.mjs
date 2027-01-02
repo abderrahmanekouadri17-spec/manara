@@ -1,7 +1,7 @@
 // خريطة الموقع: الأقسام، ووحدات البرنامج الرسمي كما في تطبيق «منارة الرياضيات»، ولون كل أيقونة.
 export const COLOR = {
   sign: '#a8440f', deriv: '#a80f36', exp: '#5b23a6', lim: '#0a5fb4', func: '#1b37b4', seq: '#0a7a48', int: '#05716f', arith: '#4f6416', prob: '#a51e58', z: '#7d2683', ztr: '#73268c',
-  transf: '#067e96', space: '#1a2850', angle: '#1f6e3c', dot: '#b03a22', bary: '#8a4a12',
+  transf: '#067e96', space: '#1a2850', angle: '#1f6e3c', dot: '#b03a22', bary: '#8a4a12', disc: '#86590a', last: '#0b5d76',
   '3se': '#0a6b62', '3m': '#17318f', '3tm': '#53298f', dz: '#0b6b38', ajnabi: '#0a5796', muqtaraha: '#8a1a35', mock: '#8f4610',
   bac: '#c2334d', '2as': '#2f62c9', adilla: '#c59a2c', summary: '#1f8a66', solved: '#2b5cc4', books: '#b98a22', video: '#7446c0', news: '#14809c',
 };
@@ -13,6 +13,8 @@ const DERIV = u('derivability', 'deriv', 'الدوال العددية (الاش�
 const EXP = u('exp-ln', 'exp', 'الدالتان الأسية واللوغاريتمية', 'الأسية واللوغاريتمية');
 const LIM = u('limits', 'lim', 'الدوال العددية (النهايات)', 'النهايات');
 const FUNC = u('functions', 'func', 'التزايد المقارن ودراسة الدوال', 'دراسة الدوال');
+const DISC = u('graphical-discussion', 'disc', 'المناقشة البيانية');
+const LAST = u('function-last-part', 'last', 'الجزء الأخير من تمرين الدالة', 'الجزء الأخير من تمرين الدالة');
 const SEQ = u('sequences', 'seq', 'المتتاليات العددية', 'المتتاليات');
 const INT = u('integral', 'int', 'الدوال الأصلية والحساب التكاملي', 'الدوال الأصلية والتكامل');
 const ARITH = u('arithmetic', 'arith', 'الأعداد والحساب');
@@ -23,8 +25,8 @@ const ZTR = u('complex-transformations', 'ztr', 'الأعداد المركبة �
 const TRANSF = u('transformations', 'transf', 'التحويلات النقطية');
 const SPACE = u('space', 'space', 'الهندسة في الفضاء');
 
-const SE = [SIGN, DERIV, EXP, LIM, FUNC, SEQ, INT, PROB, Z, TRANSF, SPACE];
-const MT = [SIGN, DERIV, EXP, LIM, FUNC, SEQ, INT, ARITH, PROB, ZTR, SPACE];
+const SE = [SIGN, DERIV, EXP, LIM, FUNC, DISC, LAST, SEQ, INT, PROB, Z, TRANSF, SPACE];
+const MT = [SIGN, DERIV, EXP, LIM, FUNC, DISC, LAST, SEQ, INT, ARITH, PROB, ZTR, SPACE];
 const BAC = [DERIV, EXP, LIM, FUNC, SEQ, INT, ARITH2, PROB, Z, TRANSF, SPACE];
 const S3 = [u('3se', '3se', 'ثالثة علوم تجريبية'), u('3m', '3m', 'ثالثة رياضيات'), u('3tm', '3tm', 'ثالثة تقني رياضي')];
 const Y2 = [
@@ -46,7 +48,7 @@ export const BACS = [
 ];
 export const STREAMS = ['bac/3se', 'bac/3m', 'bac/3tm'];
 export const ALL3 = 'الشعب العلمية الثلاث';
-export const ALL3_UNITS = [SIGN, DERIV, EXP, LIM, FUNC, SEQ, INT, ARITH2, PROB, Z, TRANSF, SPACE];
+export const ALL3_UNITS = [SIGN, DERIV, EXP, LIM, FUNC, DISC, LAST, SEQ, INT, ARITH2, PROB, Z, TRANSF, SPACE];
 
 export const SECTIONS = [
   { id: 'bac', gem: 'bac', t: 'البكالوريا', d: 'اختر شعبتك، أو تدرّب على تمارين البكالوريات.', places: BACS },
