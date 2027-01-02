@@ -15,7 +15,8 @@
 <div class="load"><span class="spin"><img src="${up}emblem.webp" alt=""></span><p role="status"></p><button class="btn" data-a="again" hidden>أعد المحاولة</button></div>
 <footer><button class="ib" data-a="list" aria-label="فهرس الملف">${ic('list')}<span>الفهرس</span></button><input type="range" dir="rtl" min="1" value="1" aria-label="انتقل إلى صفحة"><button class="ib" data-a="out" aria-label="صغّر">${ic('minus')}</button><button class="ib" data-a="in" aria-label="كبّر">${ic('plus')}</button></footer>
 <aside aria-label="فهرس الملف" hidden><h3>الفهرس</h3><button class="ib" data-a="list" aria-label="أغلق الفهرس">${ic('x')}</button><ol></ol></aside>`;
-    document.body.append(ui); sc = $('.sc', ui); pg = $('.pg', ui);
+    const w = $('.bar .mini'); if (w) { const k = w.cloneNode(true); k.inert = false; $('header', ui).after(k); }        // الساعة والكرونومتر والأجندة داخل القارئ أيضًا
+    document.body.append(ui); sc = $('.sc', ui); pg = $('.pg', ui); if (window.Waqt) Waqt.adopt(ui);
     ui.addEventListener('click', e => {
       const a = e.target.closest('[data-a]'), g = e.target.closest('[data-go]'), l = e.target.closest('.lk');
       if (l) { e.preventDefault(); follow(l.dest); } else if (g) { drawer(false); go(+g.dataset.go); }

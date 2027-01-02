@@ -19,7 +19,7 @@ const NAME = 'منارة الرياضيات';
 const TEACHER = 'الأستاذ أحمد عبد الرحمان قوادري';
 
 // بصمة التصميم في عنوان الملفات: تتغيّر حين يتغيّر التصميم وحده، فلا تبقى نسخة قديمة في ذاكرة المتصفّح
-const VER = createHash('sha1').update(['style.css', 'app.js', 'gems.js', 'reader.js', 'reader.css', 'rafa.js', 'rafa.css'].map(f => fs.readFileSync(path.join(OUT, f))).join('')).digest('hex').slice(0, 8);
+const VER = createHash('sha1').update(['style.css', 'app.js', 'gems.js', 'reader.js', 'reader.css', 'rafa.js', 'rafa.css', 'waqt.js', 'waqt.css'].map(f => fs.readFileSync(path.join(OUT, f))).join('')).digest('hex').slice(0, 8);
 const MONTHS = ['جانفي', 'فيفري', 'مارس', 'أفريل', 'ماي', 'جوان', 'جويلية', 'أوت', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -133,6 +133,14 @@ const svg = {
   book: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5C10 5 7 4.6 3.5 5v13c3.500-.4 6.500 0 8.500 1.500 2-1.500 5-1.900 8.500-1.500V5C17 4.600 14 5 12 6.500Zm0 0V19"/></svg>',
   plus: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
 };
+/* ---------- شريط الوقت في أعلى كل صفحة: الساعتان والتاريخ والكرونومتر والأجندة (waqt.js و waqt.css) ---------- */
+const HSHIFT = (() => { try { return Math.max(-2, Math.min(2, +JSON.parse(fs.readFileSync(new URL('hijri.json', import.meta.url), 'utf8')).shift || 0)); } catch { return 0; } })();      // تصحيح يوم الهجري لكل الزوّار
+const clock = up => `<span class="ck"><img src="${up}g/saa.webp" width="384" height="384" alt=""><svg viewBox="-100 -100 200 200" aria-hidden="true"><path class="hh" d="M0-45C6-32 7-12 4 10H-4C-7-12-6-32 0-45Z"/><path class="mh" d="M0-67C4.500-50 5.500-20 3 13H-3C-5.500-20-4.500-50 0-67Z"/><g class="sh"><path d="M0-71V21"/><circle cy="14" r="4.500"/></g><circle class="cap" r="6.500"/></svg></span>`;
+const digits = n => `<span class="dg">${['0', '1', '2'].slice(0, n).map(u => `<i data-u="${u}">00</i>`).join('<s>:</s>')}</span>`;
+const tools = up => `<button class="wb" data-w="chr" aria-label="الكرونومتر"><span class="ic"><img src="${up}g/chrono.webp" width="420" height="420" alt=""><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 59V35"/></svg></span><span class="lb">كرونومتر</span><span class="vl"></span></button><button class="wb" data-w="cal" aria-label="الأجندة"><span class="ic"><img src="${up}g/agenda.webp" width="200" height="200" alt=""><i data-d="n"></i></span><span class="lb">الأجندة</span><span class="vl"></span></button>`;
+const waqt = up => `<div class="wq" id="wq" role="region" aria-label="الساعة والتاريخ" data-h="${HSHIFT}"><div class="wrap">${clock(up)}<span class="mid">${digits(3)}<button class="dt" data-w="cal"><b data-d="g"></b><em data-d="h"></em></button></span>${tools(up)}</div></div>
+<script src="${up}waqt.js?${VER}"></script><noscript><style>.wq,.mini{display:none}</style></noscript>`;
+const mini = up => `<div class="mini" inert>${clock(up)}${digits(2)}<button class="dt" data-w="cal"><b data-d="s"></b><em data-d="h"></em></button>${tools(up)}</div>`;
 function layout({ title, desc, body, p = '', here = '', math = false, image = 'og.jpg', extra = '', index = true, cls = '', reads = null, js = '', at = '' }) {
   const up = '../'.repeat(p.split('/').filter(Boolean).length) || './';
   const nav = [['', 'الرئيسية'], ...SECTIONS.map(s => [`${s.id}/`, s.t]), ['#app', 'التطبيق']];
@@ -151,7 +159,7 @@ ${index ? `<link rel="canonical" href="${SITE}${p}">` : '<meta name="robots" con
 <meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:url" content="${SITE}${p}"><meta property="og:image" content="${SITE}${image}">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="${up}f/arabswell.woff2" as="font" type="font/woff2" crossorigin>
-${math ? `<link rel="stylesheet" href="${up}katex/katex.min.css">\n` : ''}<link rel="stylesheet" href="${up}style.css?${VER}">${reads ? `<link rel="stylesheet" href="${up}reader.css?${VER}">` : ''}${extra}
+${math ? `<link rel="stylesheet" href="${up}katex/katex.min.css">\n` : ''}<link rel="stylesheet" href="${up}style.css?${VER}"><link rel="stylesheet" href="${up}waqt.css?${VER}">${reads ? `<link rel="stylesheet" href="${up}reader.css?${VER}">` : ''}${extra}
 </head>
 <body class="${cls}" data-up="${up}">
 <a class="skip" href="#main">انتقل إلى المحتوى</a>
@@ -159,7 +167,9 @@ ${math ? `<link rel="stylesheet" href="${up}katex/katex.min.css">\n` : ''}<link 
 <a class="brand" href="${up}"><img src="${up}emblem.webp" width="52" height="52" alt=""><span>${NAME}</span></a>
 <button class="find" id="find" aria-label="ابحث في الموقع">${svg.find}</button>
 <nav aria-label="أقسام الموقع">${nav.map(([h, t]) => `<a href="${up}${h}"${h === here ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>
-</div></header>
+</div>
+${mini(up)}</header>
+${waqt(up)}
 <main id="main">
 ${body(up)}
 </main>
