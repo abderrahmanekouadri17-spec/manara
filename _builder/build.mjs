@@ -364,7 +364,7 @@ function docPage(d) {
   return layout({
     title: `${d.t}، ${level(d)}`, desc: d.k === 'q' ? `${d.t}. ${d.d}` : d.d, p: d.h, here: y2(d) ? '2as/' : d.k === 'k' ? 'kutub/' : d.k === 'g' ? 'adilla/' : 'bac/', image: d.cover, cls: 'file', reads,
     extra: `\n<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>`,
-    body: up => `${head(up, w ? w.gem : byId[d.in[0].c].gem, esc(d.t), streams(d), d.k === 'g' ? `<a href="${up}adilla/">الأدلة الذهبية</a>` : y2(d) && y3(d) ? `<a href="${up}2as/">السنة الثانية</a> <a href="${up}bac/">والسنة الثالثة</a>` : `<a href="${up}${y2(d) ? '2as' : 'bac'}/">${level(d)}</a>`)}
+    body: up => `${head(up, w && !d.in.every(x => x.c === 'bac/mawadi') ? w.gem : byId[d.in[0].c].gem, esc(d.t), streams(d), d.k === 'g' ? `<a href="${up}adilla/">الأدلة الذهبية</a>` : y2(d) && y3(d) ? `<a href="${up}2as/">السنة الثانية</a> <a href="${up}bac/">والسنة الثالثة</a>` : `<a href="${up}${y2(d) ? '2as' : 'bac'}/">${level(d)}</a>`)}
 <section><div class="wrap opened">
 <${one ? 'button data-read="0" aria-label="اقرأ الملف"' : 'div'} class="cov">${bk(up, d.cover, false)}</${one ? 'button' : 'div'}>
 <div class="inf"><p>${esc(d.d)}</p>${d.b.length ? `<ul class="ticks">${d.b.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
