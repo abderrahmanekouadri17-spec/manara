@@ -53,3 +53,8 @@
  .wq .wb{grid-template-columns:auto auto;gap:0 12px;align-items:center;justify-items:start;padding:5px 12px 5px 20px;border-radius:22px;background:linear-gradient(#fff,#fdf8ec);box-shadow:inset 0 0 0 1px var(--line),inset 0 0 0 5px #fff,inset 0 0 0 6px #e3bd6266;font-size:20px}.wq .ic{grid-row:1/3}.wq .lb,.chr-on .wq [data-w=chr] .lb{display:block;align-self:end}.wq .vl{display:block;align-self:start;max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:20px;color:var(--text-gold)}.wq [data-w=cal] .vl{direction:rtl;font-size:18px}
  .bar .mini{inset:100% 0 auto;width:max-content;height:54px;margin-inline:auto;z-index:-1;padding-inline:16px;gap:16px;border-radius:0 0 22px 22px;background:linear-gradient(#fffefb,#fdf5e1);box-shadow:inset 0 0 0 1px #d9b65f,inset 0 0 0 4px #fffefb,inset 0 0 0 5px #ead9ab,0 10px 22px #7a5a1424;transform:translateY(-120%)}.bar .mini .dt,.rd .mini .dt{display:flex;gap:16px;overflow:visible}.mini .dt b,.mini .dt em{font-size:18px}.rd .mini{justify-content:center}.rd .mini .dt{flex:none}
 }
+/* الشاشات المتوسطة كاللوحات: الشريط نفسه بمقاس أصغر */
+@media(min-width:860px) and (max-width:1023px){
+ .wq .wrap{gap:0 12px;--k:82px;--d:25px;--i:54px}.mid .dt{padding-inline-start:14px}.mid .dt b,.mid .dt em{font-size:19.500px}
+ .wq .wb{gap:0 9px;padding:4px 8px 4px 14px;font-size:18px}.wq .vl{max-width:92px;font-size:18px}.wq [data-w=cal] .vl{font-size:16.500px}
+}

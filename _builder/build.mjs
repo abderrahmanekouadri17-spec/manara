@@ -212,6 +212,8 @@ const book = (up, d, at) => {
   return `<li><a href="${up}${d.h}${x ? `#p${x.p}` : ''}">${bk(up, d.cover)}<b>${esc(t)}</b>${em ? `<em style="color:${KD[d.k]}">${esc(em)}</em>` : ''}<span>${x ? `من الصفحة ${x.p}` : `${d.parts.length > 1 ? `${partsOf(d.parts.length)}، ` : ''}${pagesOf(d.pages)}`}</span></a></li>`;
 };
 const shelf = (up, l, cls = '', at) => `<ul class="shelf${cls}">${l.map(d => book(up, d, at)).join('')}</ul>`;
+// صفّ كتب يتحرّك، وعلى جانبيه سهمان (app.js)
+const lane = (up, l) => `<div class="lane"><button class="ar" data-ar="-1" aria-label="الكتب السابقة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>${shelf(up, l, ' strip')}<button class="ar" data-ar="1" aria-label="الكتب التالية"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button></div>`;
 const lib = l => l.filter(p => p.lib).sort((a, b) => order(a) - order(b)), own1 = l => l.filter(p => !p.lib);
 const at = (posts, c, u) => posts.filter(p => p.in.some(x => x.c === c && (u === undefined || x.u === u)));
 // في المواضيع الكاملة: ما نُشر للقسم كلّه يظهر في كل شعبة
@@ -260,9 +262,9 @@ function home(all) {
 <ul class="cards">${SECTIONS.map(s => card(up, `${s.id}/`, s.gem, s.t, amount(s.places || s.units ? under(all, s.id) : listed(all, s)))).join('')}</ul></div></section>
 <section class="sheet lib"><div class="wrap"><h2>مكتبة الأستاذ</h2>
 <p class="lead">${filesOf(docs.length)} فيها أكثر من ${Math.floor(docs.reduce((n, d) => n + d.pages, 0) / 100) * 100} صفحة من الملخّصات والتمارين والحلول المفصّلة، تقرؤها هنا مباشرة.</p>
-${shelf(up, pick, ' strip')}</div></section>
+${lane(up, pick)}</div></section>
 ${fresh.length ? `
-<section><div class="wrap"><h2>جديد المكتبة</h2>${shelf(up, fresh, ' strip')}</div></section>` : ''}
+<section><div class="wrap"><h2>جديد المكتبة</h2>${lane(up, fresh)}</div></section>` : ''}
 ${posts.length ? `
 <section class="sheet"><div class="wrap"><h2>جديد الموقع</h2>${rows(up, posts.slice(0, 8))}</div></section>` : ''}
 <section id="app" class="sheet app"><div class="wrap">

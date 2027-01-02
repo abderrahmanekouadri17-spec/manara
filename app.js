@@ -22,6 +22,15 @@
     }).catch(() => {});
     all('a[href$=".apk"]').forEach(a => a.addEventListener('click', () => setTimeout(() => { if ($('#meta')) $('#meta').textContent = 'بدأ التنزيل. تابعه في إشعارات هاتفك.'; }, 900)));
   }
+  // صفّ الكتب المتحرّك: سهم من كل جهة ينقلك إلى الكتب التالية، ويبهت عند آخر الصفّ
+  all('.lane').forEach(w => {
+    const u = $('.strip', w), [r, l] = all('.ar', w), B = u.children, far = () => Math.abs(u.scrollLeft), end = () => u.scrollWidth - u.clientWidth;
+    const ends = () => { r.hidden = l.hidden = end() < 8; r.setAttribute('aria-disabled', far() < 8); l.setAttribute('aria-disabled', far() > end() - 8); };
+    const fit = () => { const b = $('.bk', u); w.style.setProperty('--y', `${Math.round(b.getBoundingClientRect().top - w.getBoundingClientRect().top + b.offsetHeight / 2)}px`); ends(); };
+    const go = d => { const s = Math.abs(B[1].getBoundingClientRect().left - B[0].getBoundingClientRect().left), n = Math.max(1, Math.round((u.clientWidth - 48) / s)); u.scrollBy({ left: -d * n * s, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); };
+    if (B.length < 2) return; for (const b of [r, l]) b.addEventListener('click', () => b.getAttribute('aria-disabled') === 'true' || go(+b.dataset.ar));
+    u.addEventListener('scroll', ends, { passive: true }); addEventListener('resize', fit); addEventListener('load', fit); fit();
+  });
   // معادلة أطول من عرض الشاشة تُمرَّر أفقيًّا وحدها
   all('.prose .katex').forEach(k => { if (!k.closest('.katex-display') && k.offsetWidth > k.closest('.prose').clientWidth - 40) { const s = document.createElement('span'); s.className = 'long'; k.replaceWith(s); s.append(k); } });
   all('[data-share]').forEach(b => b.addEventListener('click', () => {
