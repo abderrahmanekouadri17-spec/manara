@@ -11,7 +11,7 @@
   const DAY = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
   const MON = ['جانفي', 'فيفري', 'مارس', 'أفريل', 'ماي', 'جوان', 'جويلية', 'أوت', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
   const HIJ = ['محرّم', 'صفر', 'ربيع الأوّل', 'ربيع الثاني', 'جمادى الأولى', 'جمادى الآخرة', 'رجب', 'شعبان', 'رمضان', 'شوّال', 'ذو القعدة', 'ذو الحجّة'];
-  const SHIFT = +band.dataset.h || 0;            // يصحّحه الأستاذ من خانته إذا اختلفت رؤية الهلال في الجزائر عن تقويم أم القرى
+  let SHIFT = +band.dataset.h || 0;              // يصحّحه الأستاذ من خانته إذا اختلفت رؤية الهلال في الجزائر عن تقويم أم القرى
   let F = null; try { F = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura-nu-latn', { day: 'numeric', month: 'numeric', year: 'numeric', timeZone: 'UTC' }); if (F.resolvedOptions().calendar !== 'islamic-umalqura') F = null; } catch {}
   function hijri(y, m, d) {                      // [السنة، الشهر من 1 إلى 12، اليوم]
     const t = Date.UTC(y, m, d + SHIFT, 12);
@@ -130,7 +130,7 @@
   D.addEventListener('visibilitychange', () => { if (!D.hidden) { tick(); beat(); } });
   addEventListener('pageshow', e => { if (e.persisted) { c = { ...fresh(), ...get(CK) }; ag = get(AK) || {}; tick(); beat(); next(); } });
   addEventListener('storage', e => { if (e.key === CK) { c = { ...fresh(), ...get(CK) }; beat(); } else if (e.key === AK) { ag = get(AK) || {}; next(); if (pa && pa.open) month(); } });
-  window.Waqt = { adopt(n) { dates(n); was = -9; tick(); beat(); } };      // للقارئ: شريط جديد أُضيف إلى الصفحة
-  tick(); beat();
+  window.Waqt = { adopt(n) { dates(n); was = -9; tick(); beat(); }, shift(n) { SHIFT = n; band.dataset.h = n; dates(); } };      // adopt للقارئ: شريط جديد أُضيف إلى الصفحة. وshift لخانة الأستاذ
+  tick(); beat(); D.addEventListener('DOMContentLoaded', () => dates());      // ما كان في آخر الصفحة يُملأ بعد وصوله
   const bar = $('.bar'), mini = $('.mini', bar); if (mini && window.IntersectionObserver) new IntersectionObserver(([e]) => { const p = !e.isIntersecting && e.boundingClientRect.top < 200; bar.classList.toggle('past', p); mini.inert = !p; }, { rootMargin: `-${bar.offsetHeight + 14}px 0px 0px` }).observe(band);
 })();

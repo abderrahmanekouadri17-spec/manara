@@ -25,10 +25,11 @@ const MONTHS = ['جانفي', 'فيفري', 'مارس', 'أفريل', 'ماي', 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const day = iso => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Algiers', day: 'numeric', month: 'numeric', year: 'numeric' }).formatToParts(new Date(iso)).map(x => [x.type, x.value])); return `${+p.day} ${MONTHS[p.month - 1]} ${p.year}`; };
 const count = n => n === 1 ? 'مقال واحد' : n === 2 ? 'مقالان' : n <= 10 ? `${n} مقالات` : `${n} مقالًا`;
-const filesOf = n => n === 1 ? 'ملف واحد' : n === 2 ? 'ملفان' : n <= 10 ? `${n} ملفات` : n < 100 ? `${n} ملفًا` : `${n} ملف`;
+const few = n => n % 100 > 2 && n % 100 < 11;      // من 3 إلى 10، ومن 103 إلى 110…
+const filesOf = n => n === 1 ? 'ملف واحد' : n === 2 ? 'ملفان' : few(n) ? `${n} ملفات` : n % 100 > 10 ? `${n} ملفًا` : `${n} ملف`;
 // «7 ملفات ومقالان»
 const amount = l => { const f = l.filter(p => p.lib).length, a = l.length - f; return [f && filesOf(f), a && count(a)].filter(Boolean).join(' و'); };
-const pagesOf = n => n === 1 ? 'صفحة واحدة' : n === 2 ? 'صفحتان' : n <= 10 ? `${n} صفحات` : `${n} صفحة`;
+const pagesOf = n => n === 1 ? 'صفحة واحدة' : n === 2 ? 'صفحتان' : few(n) ? `${n} صفحات` : `${n} صفحة`;
 const size = b => b > 1e6 ? `${(b / 1e6).toFixed(1).replace('.0', '')} ميغابايت` : `${Math.max(1, Math.round(b / 1e3))} كيلوبايت`;
 const tint = (g, k = .13) => { const h = COLOR[g] || '#b98a22'; return '#' + [1, 3, 5].map(i => Math.round(255 - (255 - parseInt(h.slice(i, i + 2), 16)) * k).toString(16).padStart(2, '0')).join(''); };
 const write = (p, s) => { const f = path.join(OUT, p); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, s); };
@@ -241,7 +242,7 @@ const seoUnit = (c, u, D) => { const t = u.t.length > 34 || /[(:]/.test(u.t) ? u
 const GOOGLE = fs.existsSync(new URL('google.txt', import.meta.url)) ? fs.readFileSync(new URL('google.txt', import.meta.url), 'utf8').trim() : '';
 
 function home(all) {
-  const posts = own1(all), fresh = docs.filter(d => d.at).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 10), pick = ['78', '79', '27', '01', '49', '18', '08', '20', '77', '28', '74', '42', '36', '54'].map(i => docs.find(d => d.id === i));
+  const posts = own1(all), fresh = docs.filter(d => d.at).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 18), pick = ['78', '79', '27', '01', '49', '18', '08', '20', '77', '28', '74', '42', '36', '54'].map(i => docs.find(d => d.id === i));
   return layout({
     title: `${NAME}: موقع ${TEACHER}`, desc: 'ملخّصات وتمارين محلولة ومواضيع البكالوريا في الرياضيات، لتلاميذ السنتين الثانية والثالثة ثانوي في الجزائر. تُقرأ مجانًا دون تسجيل، ومعها تطبيق مجاني لهواتف أندرويد.', cls: 'home',
     extra: `${GOOGLE ? `<meta name="google-site-verification" content="${esc(GOOGLE)}">` : ''}<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'WebSite', name: NAME, alternateName: ['موقع منارة الرياضيات', 'الأستاذ عبد الرحمان للرياضيات'], url: SITE, inLanguage: 'ar', image: `${SITE}og.jpg`, publisher: { '@type': 'Person', name: 'أحمد عبد الرحمان قوادري', jobTitle: 'أستاذ الرياضيات', worksFor: { '@type': 'HighSchool', name: 'ثانوية الشيخ نعيم النعيمي', address: 'الجلفة، الجزائر' }, sameAs: ['https://youtube.com/channel/UCT9fXfyjOu1kSdBOljVjSug', 'https://www.facebook.com/share/188XAU3Q8i/'] } })}</script>`,
@@ -448,6 +449,8 @@ function panel(posts) {
 <section class="st-done"><div class="wrap narrow"><div class="load"><img src="${up}g/solved.webp" width="150" height="150" alt=""><h2 id="dt"></h2><p id="ds"></p><div class="go"><a class="btn" id="see" href="${up}">افتح الملف</a><button class="btn ghost" id="more">ارفع ملفًّا آخر</button></div></div></div></section>
 
 <section class="st-list sheet"><div class="wrap narrow"><h2>ملفاتك المرفوعة من هنا</h2><p class="lead" id="ln"></p><ul class="mine up" id="list"></ul></div></section>
+
+<section class="st-list hj"><div class="wrap narrow"><h2>التاريخ الهجري</h2><p class="lead">يظهر اليوم في موقعك: <b data-d="h"></b></p><p class="lead">إذا أعلنت الجزائر يومًا مختلفًا، فصحّحه من هنا لكل الزوّار.</p><div class="go"><button type="button" class="btn ghost" data-hj="-1">أنقص يومًا</button><button type="button" class="btn ghost" data-hj="1">زد يومًا</button></div><p class="say" id="hs" role="status"></p></div></section>
 </div>
 <section class="writes"><div class="wrap narrow"><details><summary>${still(up, 'write', 58)}<span>أو اكتب مقالًا</span></summary>
 <p>اضغط القسم، ثم اضغط الوحدة، فتُفتح لك استمارة المقال جاهزة في GitHub.</p>

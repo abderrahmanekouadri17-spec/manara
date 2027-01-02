@@ -7,7 +7,7 @@
   const C = JSON.parse($('#tree').textContent), API = `https://api.github.com/repos/${C.repo}/`, S = String.fromCharCode(1605, 1606, 1575, 1585, 1577, 124, 8750, 124, 1586);
   const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k) || ''; v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} return ''; };
   const nap = ms => new Promise(r => setTimeout(r, ms)), at = id => C.places.find(p => p.id === id), YEARS = ['2as', 'bac/3se', 'bac/3m', 'bac/3tm'], KEY = 'manara.key', DOOR = 'nashr/bab.json', MAX = 30e6;
-  const pages = n => n === 1 ? 'صفحة واحدة' : n === 2 ? 'صفحتان' : n <= 10 ? `${n} صفحات` : `${n} صفحة`, size = b => b > 1e6 ? `${(b / 1e6).toFixed(1).replace('.0', '')} ميغابايت` : `${Math.max(1, Math.round(b / 1e3))} كيلوبايت`;
+  const pages = n => n === 1 ? 'صفحة واحدة' : n === 2 ? 'صفحتان' : n % 100 > 2 && n % 100 < 11 ? `${n} صفحات` : `${n} صفحة`, size = b => b > 1e6 ? `${(b / 1e6).toFixed(1).replace('.0', '')} ميغابايت` : `${Math.max(1, Math.round(b / 1e3))} كيلوبايت`;
   let key = store(KEY), file = null, edit = null, list = [], auto = true, job = null, door;
   const show = s => { root.dataset.state = s; const on = !['wait', 'login', 'key'].includes(s); $('.st-off').hidden = !on; document.documentElement.classList.toggle('ustadh', on || !!store(KEY)); };
   const say = (e, t, bad) => { e.textContent = t; e.classList.toggle('bad', !!bad); }, no = t => Object.assign(new Error(t), { say: t });
@@ -38,6 +38,20 @@
       try { await api('git/refs/heads/main', { method: 'PATCH', body: { sha: c.sha, force: false } }); list = next; return; } catch (e) { if (![409, 422].includes(e.code) || i > 3) throw e; await nap(900 * (i + 1)); }
     }
   }
+
+  // تصحيح اليوم الهجري لكل الزوّار: يُحفظ في _builder/hijri.json ثم تُبنى الصفحات
+  for (const b of all('[data-hj]')) b.addEventListener('click', async () => {
+    const s = $('#hs'), B = all('[data-hj]'), now = +$('#wq').dataset.h || 0, to = now + +b.dataset.hj; if (Math.abs(to) > 2) return say(s, 'التصحيح يومان على الأكثر.', true);
+    B.forEach(x => { x.disabled = true; }); say(s, 'نحفظ التصحيح…');
+    try {
+      for (let i = 0; ; i++) {
+        const head = (await api('git/ref/heads/main')).object.sha, base = (await api(`git/commits/${head}`)).tree.sha, who = { name: 'Manara', email: 'noreply@users.noreply.github.com', date: new Date().toISOString().replace(/\.\d+/, '') };
+        const tree = await api('git/trees', { method: 'POST', body: { base_tree: base, tree: [{ path: '_builder/hijri.json', mode: '100644', type: 'blob', content: `{"shift":${to}}\n` }] } }), c = await api('git/commits', { method: 'POST', body: { message: 'تصحيح التاريخ الهجري', tree: tree.sha, parents: [head], author: who, committer: who } });
+        try { await api('git/refs/heads/main', { method: 'PATCH', body: { sha: c.sha, force: false } }); break; } catch (e) { if (![409, 422].includes(e.code) || i > 3) throw e; await nap(900 * (i + 1)); }
+      }
+      Waqt.shift(to); say(s, 'حُفظ. يظهر لكل الزوّار بعد دقيقتين إلى عشر دقائق.');
+    } catch (e) { say(s, why(e), true); } finally { B.forEach(x => { x.disabled = false; }); }
+  });
 
   /* ---------- المفتاح ---------- */
   // لكل جهاز مفتاح باسم مختلف، فـGitHub لا يقبل اسمين متشابهين
